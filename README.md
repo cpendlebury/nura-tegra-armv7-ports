@@ -1,7 +1,7 @@
 # Nura OS ARMv7 ports for the Nexus 7 (2012)
 
-Native packages for the ASUS Nexus 7 (2012, `grouper`) running **Nura OS**
-(postmarketOS-based, Alpine Linux + musl, `armv7`).
+Native packages for the ASUS Nexus 7 (2012, `grouper`) running **Nura OS** v26.06
+(formerly postmarketOS), based on Alpine Linux + musl, `armv7`).
 
 This repository documents each port and hosts the signed `.apk` builds.
 
