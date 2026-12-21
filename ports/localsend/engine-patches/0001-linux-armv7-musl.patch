@@ -1,0 +1,44 @@
+diff --git a/engine/src/build/config/compiler/BUILD.gn b/engine/src/build/config/compiler/BUILD.gn
+index 2d5e0e0ccbc..75c5d83560c 100644
+--- a/engine/src/build/config/compiler/BUILD.gn
++++ b/engine/src/build/config/compiler/BUILD.gn
+@@ -402,6 +402,25 @@ config("compiler") {
+       ldflags += [ "--target=aarch64-linux-gnu" ]
+       cflags += [ "-DBORINGSSL_CLANG_SUPPORTS_DOT_ARCH" ]
+     }
++
++    # Nura OS armv7 port: 32-bit ARM Linux has no target triple upstream.
++    if (current_cpu == "arm") {
++      cflags += [ "--target=armv7-alpine-linux-musleabihf" ]
++      ldflags += [ "--target=armv7-alpine-linux-musleabihf" ]
++      cflags += [ "-D_LIBCPP_HAS_MUSL_LIBC=1" ]
++      cflags += [ "-D_LIBCPP_PROVIDES_DEFAULT_RUNE_TABLE" ]
++      # musl's CMSG_NXTHDR() compares size_t against int.
++      cflags += [ "-Wno-error=sign-compare" ]
++      # musl has no strtoll_l/strtoull_l.
++      cflags += [ "-DFLATBUFFERS_LOCALE_INDEPENDENT=0" ]
++      # The Fuchsia clang defaults to libc++/libunwind, which musl armv7 does
++      # not provide. The engine's own libc++ objects are linked explicitly.
++      ldflags += [
++        "-rtlib=libgcc",
++        "-unwindlib=libgcc",
++        "-nostdlib++",
++      ]
++    }
+   }
+ 
+   # Clang-specific compiler flags setup.
+diff --git a/engine/src/flutter/shell/platform/linux/fl_view_accessible.cc b/engine/src/flutter/shell/platform/linux/fl_view_accessible.cc
+index df3a986ab9f..b62e01b002d 100644
+--- a/engine/src/flutter/shell/platform/linux/fl_view_accessible.cc
++++ b/engine/src/flutter/shell/platform/linux/fl_view_accessible.cc
+@@ -4,6 +4,9 @@
+ 
+ // Workaround missing C code compatibility in ATK header.
+ // Fixed in https://gitlab.gnome.org/GNOME/at-spi2-core/-/merge_requests/219
++// Nura armv7: GLib 2.88's C++ helpers include <type_traits>, which is invalid
++// inside an extern "C" block. Include GLib first, at global scope.
++#include <glib.h>
+ extern "C" {
+ #include <atk/atk.h>
+ }

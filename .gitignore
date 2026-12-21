@@ -1,0 +1,8 @@
+# Private signing keys must never be committed (only *.pub in keys/)
+*.rsa
+*.pem
+*.key
+
+# Build output
+node_modules/
+/build/

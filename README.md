@@ -1,0 +1,58 @@
+# Nura OS ARMv7 ports for the Nexus 7 (2012)
+
+Native packages for the ASUS Nexus 7 (2012, `grouper`) running **Nura OS**
+(postmarketOS-based, Alpine Linux + musl, `armv7`).
+
+This repository documents each port and hosts the signed `.apk` builds.
+
+## Ports
+
+| Port | Upstream | Version | Package | Download |
+| --- | --- | --- | --- | --- |
+| LocalSend (GTK) | [localsend/localsend](https://github.com/localsend/localsend) | 1.19.2 | `localsend-1.19.2-r0.apk` (~29 MB) | [release](https://github.com/cpendlebury/nura-tegra-armv7-ports/releases/tag/localsend-1.19.2-r0) |
+| Bitwarden CLI | [bitwarden/clients](https://github.com/bitwarden/clients) | 2026.11.2 | `bitwarden-cli-2026.11.2-r0.apk` (~19 MB) | [release](https://github.com/cpendlebury/nura-tegra-armv7-ports/releases/tag/bitwarden-cli-2026.11.2-r0) |
+
+Checksums (also in the release notes):
+
+```
+fb5b4e508b4be93076b54198926b446cd22f62e078b5909d066e0ec99162ec75  localsend-1.19.2-r0.apk
+15acccb45fcb7f8c397e67fa26904a92f20aba7ec65ea00f1d9efe752a1ea4c5  bitwarden-cli-2026.11.2-r0.apk
+```
+
+## Install
+
+These are Alpine v2 packages, not Android APKs. They are signed; add the
+matching public key from [`keys/`](keys/) first:
+
+```sh
+scp <pkg>.apk <key>.rsa.pub groupernura:/tmp/
+ssh groupernura
+sudo mkdir -p /etc/apk/keys
+sudo cp /tmp/*.rsa.pub /etc/apk/keys/
+sudo apk add --force-non-repository /tmp/<pkg>.apk
+```
+
+See [docs/installing-apks.md](docs/installing-apks.md) for verification,
+upgrades, removal and the LocalSend firewall rule.
+
+## Device
+
+Nexus 7 (2012), NVIDIA Tegra 3, 1 GB RAM, Nura OS 26.06 on Alpine 3.24/musl
+armv7. Details in [docs/device.md](docs/device.md).
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `docs/device.md` | Hardware and OS details |
+| `docs/installing-apks.md` | Installing, verifying and removing the packages |
+| `ports/localsend/` | LocalSend build/packaging scripts, engine patch, notes |
+| `ports/bitwarden-cli/` | Bitwarden CLI APKBUILD, npm wrapper and notes |
+| `keys/` | Public apk signing keys |
+| Releases | Signed `.apk` builds |
+
+## License
+
+MIT for this repository's documentation and scripts. Each port keeps its
+upstream license (LocalSend: Apache-2.0; Bitwarden CLI: GPL-3.0-only as
+declared in its APKBUILD).

@@ -1,0 +1,14 @@
+#!/bin/sh
+# C compiler wrapper for the armv7 + musl target.
+# Requires SYSROOT; CLANG defaults to clang from PATH.
+: "${SYSROOT:?SYSROOT must point at the armv7 musl sysroot}"
+CLANG="${CLANG:-clang}"
+link=1
+for a in "$@"; do
+  case "$a" in -c|-E|-S|-M|-MM) link=0 ;; esac
+done
+if [ "$link" = 1 ]; then
+  set -- -fuse-ld=lld "$@"
+fi
+exec "$CLANG" --target=armv7-alpine-linux-musleabihf --sysroot="$SYSROOT" \
+  -march=armv7-a -mfpu=neon -mfloat-abi=hard "$@"
