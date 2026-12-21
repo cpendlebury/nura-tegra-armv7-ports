@@ -21,16 +21,20 @@ fb5b4e508b4be93076b54198926b446cd22f62e078b5909d066e0ec99162ec75  localsend-1.19
 
 ## Install
 
-These are Alpine v2 packages, not Android APKs. They are signed; add the
-matching public key from [`keys/`](keys/) first:
+These are Alpine v2 packages, not Android APKs. They are signed, so the
+tablet must trust the matching public key from [`keys/`](keys/) first.
+Replace `USER@HOST` with your tablet's SSH login (for example
+`user@192.168.1.50`):
 
 ```sh
-scp <pkg>.apk <key>.rsa.pub groupernura:/tmp/
-ssh groupernura
+scp <pkg>.apk keys/*.rsa.pub USER@HOST:/tmp/
+ssh USER@HOST
 sudo mkdir -p /etc/apk/keys
 sudo cp /tmp/*.rsa.pub /etc/apk/keys/
 sudo apk add --force-non-repository /tmp/<pkg>.apk
 ```
+
+Copying every key from `keys/` lets the tablet install either package.
 
 See [docs/installing-apks.md](docs/installing-apks.md) for verification,
 upgrades, removal and the LocalSend firewall rule.

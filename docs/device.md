@@ -19,8 +19,8 @@
 - zram swap is enabled (1.4 GB, zstd), which matters on a 1 GB device.
 - Nura ships a default-deny nftables ruleset; services need explicit rules
   (LocalSend: TCP/UDP 53317).
-- SSH access in these notes uses the host alias `groupernura`; the tablet's
-  `sudo` requires a password.
+- Examples use `USER@HOST` placeholders for SSH access to the tablet; on a
+  typical Nura install `sudo` requires a password.
 - Upstream 32-bit ARM support has largely disappeared: Flutter has no
   `linux-arm` or musl target, and Node.js 24 no longer ships armv7 binaries
   (Alpine still builds Node.js for `armv7` from source). These ports exist to

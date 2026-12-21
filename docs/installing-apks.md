@@ -13,13 +13,19 @@ The key file name must match the name embedded in the package signature
 
 ## Install
 
+Replace `USER@HOST` with your tablet's SSH login (for example
+`user@192.168.1.50`):
+
 ```sh
-scp <pkg>.apk <key>.rsa.pub groupernura:/tmp/
-ssh groupernura
+scp <pkg>.apk keys/*.rsa.pub USER@HOST:/tmp/
+ssh USER@HOST
 sudo mkdir -p /etc/apk/keys
 sudo cp /tmp/*.rsa.pub /etc/apk/keys/
 sudo apk add --force-non-repository /tmp/<pkg>.apk
 ```
+
+Copying every key from `keys/` covers both packages; if you copy only one,
+it must be the key that signed that package (see the table above).
 
 `--force-non-repository` avoids the "package is not from a trusted
 repository" error when no apk cache/index is set up; the package is still

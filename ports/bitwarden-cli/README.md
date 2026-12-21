@@ -78,9 +78,12 @@ verifies every dependency against its registry integrity hash.
 
 ## Install
 
+Replace `USER@HOST` with your tablet's SSH login:
+
 ```sh
-scp bitwarden-cli-2026.11.2-r0.apk chris-6b269424.rsa.pub groupernura:
-ssh groupernura
+scp bitwarden-cli-2026.11.2-r0.apk chris-6b269424.rsa.pub USER@HOST:
+ssh USER@HOST
+sudo mkdir -p /etc/apk/keys
 sudo cp chris-6b269424.rsa.pub /etc/apk/keys/
 sudo apk add --force-non-repository ./bitwarden-cli-2026.11.2-r0.apk
 bw --version

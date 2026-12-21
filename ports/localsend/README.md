@@ -210,13 +210,18 @@ Result: `localsend-1.19.2-r0.apk`. Verify with
 
 ## 7. Install on the tablet
 
+Replace `USER@HOST` with your tablet's SSH login:
+
 ```sh
-scp localsend-1.19.2-r0.apk localsend.rsa.pub groupernura:/tmp/
-ssh groupernura
+scp localsend-1.19.2-r0.apk localsend.rsa.pub USER@HOST:/tmp/
+ssh USER@HOST
 sudo mkdir -p /etc/apk/keys
 sudo cp /tmp/localsend.rsa.pub /etc/apk/keys/
 sudo apk add /tmp/localsend-1.19.2-r0.apk
 ```
+
+`localsend.rsa.pub` is the public key that signed this package (in
+[`keys/`](../../keys/) in this repository).
 
 Or, without adding the key, `sudo apk add --allow-untrusted ...`.
 The package installs the bundle under `/usr/lib/localsend` with
