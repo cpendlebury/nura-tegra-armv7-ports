@@ -50,6 +50,7 @@ armv7. Details in [docs/device.md](docs/device.md).
 | --- | --- |
 | `docs/device.md` | Hardware and OS details |
 | `docs/installing-apks.md` | Installing, verifying and removing the packages |
+| `camera/` | Front camera bring-up: kernel patches, build notes, current status |
 | `ports/localsend/` | LocalSend build/packaging scripts, engine patch, notes |
 | `ports/bitwarden-cli/` | Bitwarden CLI APKBUILD, npm wrapper and notes |
 | `keys/` | Public apk signing keys |

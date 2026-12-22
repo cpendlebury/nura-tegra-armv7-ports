@@ -1,0 +1,2036 @@
+diff --git a/arch/arm/boot/dts/nvidia/tegra30-asus-nexus7-grouper-common.dtsi b/arch/arm/boot/dts/nvidia/tegra30-asus-nexus7-grouper-common.dtsi
+index 15f53babd..308819719 100644
+--- a/arch/arm/boot/dts/nvidia/tegra30-asus-nexus7-grouper-common.dtsi
++++ b/arch/arm/boot/dts/nvidia/tegra30-asus-nexus7-grouper-common.dtsi
+@@ -2,6 +2,7 @@
+ 
+ #include <dt-bindings/input/gpio-keys.h>
+ #include <dt-bindings/input/input.h>
++#include <dt-bindings/media/video-interfaces.h>
+ #include <dt-bindings/power/summit,smb347-charger.h>
+ #include <dt-bindings/thermal/thermal.h>
+ 
+@@ -84,6 +85,102 @@ init-mode-hog {
+ 		};
+ 	};
+ 
++	host1x@50000000 {
++		vi@54080000 {
++			status = "okay";
++
++			/*
++			 * The v7.0.1 tegra-video driver requests this supply
++			 * from the VI device.  Upstream later moved the
++			 * request to CSI, where the DT patch below also
++			 * keeps it, so enable the VI copy until that
++			 * driver change is backported.
++			 */
++			avdd-dsi-csi-supply = <&avdd_dsi_csi>;
++
++			csi@800 {
++				status = "okay";
++
++				avdd-dsi-csi-supply = <&avdd_dsi_csi>;
++
++				/* CSI-A */
++				channel@0 {
++					reg = <0>;
++
++					nvidia,mipi-calibrate = <&csi 0>; /* CSIA pad */
++
++					#address-cells = <1>;
++					#size-cells = <0>;
++
++					port@0 {
++						reg = <0>;
++
++						csia_input: endpoint {
++							data-lanes = <1 2>;
++							/* No rear camera */
++						};
++					};
++
++					port@1 {
++						reg = <1>;
++
++						csia_output: endpoint {
++							remote-endpoint = <&vi_ppa_input>;
++						};
++					};
++				};
++
++				/* CSI-B */
++				channel@1 {
++					reg = <1>;
++
++					nvidia,mipi-calibrate = <&csi 1>; /* CSIB pad */
++
++					#address-cells = <1>;
++					#size-cells = <0>;
++
++					port@0 {
++						reg = <0>;
++
++						csib_input: endpoint {
++							data-lanes = <3>;
++							remote-endpoint = <&front_camera_output>;
++						};
++					};
++
++					port@1 {
++						reg = <1>;
++
++						csib_output: endpoint {
++							remote-endpoint = <&vi_ppb_input>;
++						};
++					};
++				};
++			};
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++
++					vi_ppa_input: endpoint {
++						remote-endpoint = <&csia_output>;
++					};
++				};
++
++				port@1 {
++					reg = <1>;
++
++					vi_ppb_input: endpoint {
++						remote-endpoint = <&csib_output>;
++					};
++				};
++			};
++		};
++	};
++
+ 	pinmux@70000868 {
+ 		pinctrl-names = "default";
+ 		pinctrl-0 = <&state_default>;
+@@ -890,6 +987,36 @@ light-sensor@1c {
+ 			vdd-supply = <&vdd_3v3_sys>;
+ 		};
+ 
++		/* Aptina 1/6" HD SOC (MI1040) */
++		front-camera@48 {
++			compatible = "aptina,mi1040";
++			reg = <0x48>;
++
++			clocks = <&tegra_car TEGRA30_CLK_CSUS>;
++
++			reset-gpios = <&gpio TEGRA_GPIO(O, 0) GPIO_ACTIVE_LOW>;
++
++			vddio-supply = <&avdd_cam1>;
++			vdd-supply = <&vddio_cam>;
++			vaa-supply = <&avdd_cam1>;
++
++			orientation = <0>; /* Front camera */
++
++			assigned-clocks = <&tegra_car TEGRA30_CLK_VI_SENSOR>,
++					  <&tegra_car TEGRA30_CLK_CSUS>;
++			assigned-clock-rates = <24000000>;
++			assigned-clock-parents = <&tegra_car TEGRA30_CLK_PLL_P>,
++						 <&tegra_car TEGRA30_CLK_VI_SENSOR>;
++
++			port {
++				front_camera_output: endpoint {
++					bus-type = <MEDIA_BUS_TYPE_CSI2_DPHY>;
++					link-frequencies = /bits/ 64 <384000000>;
++					remote-endpoint = <&csib_input>;
++				};
++			};
++		};
++
+ 		accelerometer@68 {
+ 			compatible = "invensense,mpu6050";
+ 			reg = <0x68>;
+@@ -1203,6 +1330,16 @@ vcc_3v3_ts: regulator-ts {
+ 		vin-supply = <&vdd_5v0_sys>;
+ 	};
+ 
++	avdd_cam1: regulator-vcam1 {
++		compatible = "regulator-fixed";
++		regulator-name = "avdd_cam1";
++		regulator-min-microvolt = <2850000>;
++		regulator-max-microvolt = <2850000>;
++		gpio = <&gpio TEGRA_GPIO(R, 6) GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		vin-supply = <&vdd_5v0_sys>;
++	};
++
+ 	sound {
+ 		compatible = "nvidia,tegra-audio-rt5640-grouper",
+ 			     "nvidia,tegra-audio-rt5640";
+diff --git a/arch/arm/boot/dts/nvidia/tegra30-asus-nexus7-grouper-maxim-pmic.dtsi b/arch/arm/boot/dts/nvidia/tegra30-asus-nexus7-grouper-maxim-pmic.dtsi
+index 694c7fe37..4bd989350 100644
+--- a/arch/arm/boot/dts/nvidia/tegra30-asus-nexus7-grouper-maxim-pmic.dtsi
++++ b/arch/arm/boot/dts/nvidia/tegra30-asus-nexus7-grouper-maxim-pmic.dtsi
+@@ -135,7 +135,7 @@ ldo4 {
+ 					regulator-boot-on;
+ 				};
+ 
+-				ldo5 {
++				vddio_cam: ldo5 {
+ 					regulator-name = "vdd_camera";
+ 					regulator-min-microvolt = <1800000>;
+ 					regulator-max-microvolt = <1800000>;
+@@ -149,7 +149,7 @@ ldo6 {
+ 					regulator-boot-on;
+ 				};
+ 
+-				ldo7 {
++				avdd_dsi_csi: ldo7 {
+ 					regulator-name = "avdd_dsi_csi";
+ 					regulator-min-microvolt = <1200000>;
+ 					regulator-max-microvolt = <1200000>;
+diff --git a/arch/arm/boot/dts/nvidia/tegra30-asus-nexus7-grouper-ti-pmic.dtsi b/arch/arm/boot/dts/nvidia/tegra30-asus-nexus7-grouper-ti-pmic.dtsi
+index ee4a3f482..8fe3c62c9 100644
+--- a/arch/arm/boot/dts/nvidia/tegra30-asus-nexus7-grouper-ti-pmic.dtsi
++++ b/arch/arm/boot/dts/nvidia/tegra30-asus-nexus7-grouper-ti-pmic.dtsi
+@@ -92,13 +92,13 @@ ldo4 {
+ 					regulator-always-on;
+ 				};
+ 
+-				ldo5 {
++				vddio_cam: ldo5 {
+ 					regulator-name = "vddio_sdmmc,avdd_vdac";
+ 					regulator-min-microvolt = <1800000>;
+ 					regulator-max-microvolt = <1800000>;
+ 				};
+ 
+-				ldo6 {
++				avdd_dsi_csi: ldo6 {
+ 					regulator-name = "avdd_dsi_csi,pwrdet_mipi";
+ 					regulator-min-microvolt = <1200000>;
+ 					regulator-max-microvolt = <1200000>;
+diff --git a/drivers/gpu/host1x-grate/host1x.c b/drivers/gpu/host1x-grate/host1x.c
+index 9289c1d80..25d202faa 100644
+--- a/drivers/gpu/host1x-grate/host1x.c
++++ b/drivers/gpu/host1x-grate/host1x.c
+@@ -420,8 +420,17 @@ static const struct of_device_id host1x_stub_of_matches[] = {
+ 	{ .compatible = "nvidia,tegra30-mpe", },
+ 	{ .compatible = "nvidia,tegra20-epp", },
+ 	{ .compatible = "nvidia,tegra30-epp", },
++	/*
++	 * VI is handled by the tegra-video driver when it is enabled.  The
++	 * stub must not compete for the node: platform drivers bind in
++	 * registration order, the stub is registered earlier, and its probe
++	 * never registers a host1x client, so the real VI driver would be
++	 * left without a device and the camera graph would never complete.
++	 */
++#if !IS_ENABLED(CONFIG_VIDEO_TEGRA)
+ 	{ .compatible = "nvidia,tegra20-vi", },
+ 	{ .compatible = "nvidia,tegra30-vi", },
++#endif
+ 	{ .compatible = "nvidia,tegra20-isp", },
+ 	{ .compatible = "nvidia,tegra30-isp", },
+ 	{ /* sentinel */ }
+diff --git a/drivers/gpu/host1x-grate/mipi.c b/drivers/gpu/host1x-grate/mipi.c
+index 03fa5ab13..7c10e1851 100644
+--- a/drivers/gpu/host1x-grate/mipi.c
++++ b/drivers/gpu/host1x-grate/mipi.c
+@@ -27,6 +27,7 @@
+ #include <linux/of_platform.h>
+ #include <linux/platform_device.h>
+ #include <linux/slab.h>
++#include <linux/tegra-mipi-cal.h>
+ 
+ #define MIPI_CAL_CTRL			0x00
+ #define MIPI_CAL_CTRL_NOISE_FILTER(x)	(((x) & 0xf) << 26)
+@@ -124,12 +125,15 @@ struct tegra_mipi {
+ 	unsigned long usage_count;
+ };
+ 
+-struct tegra_mipi_device {
+-	struct platform_device *pdev;
+-	struct tegra_mipi *mipi;
+-	struct device *device;
+-	unsigned long pads;
+-};
++/*
++ * Only one provider is needed on the supported SoCs: either the CSI block
++ * (Tegra20/30) or the dedicated MIPI block (Tegra114+), never both for the
++ * same pad.
++ */
++static struct {
++	struct device_node *np;
++	const struct tegra_mipi_ops *ops;
++} mipi_provider;
+ 
+ static inline u32 tegra_mipi_readl(struct tegra_mipi *mipi,
+ 				   unsigned long offset)
+@@ -229,10 +233,19 @@ struct tegra_mipi_device *tegra_mipi_request(struct device *device,
+ 		goto free;
+ 	}
+ 
+-	dev->mipi = platform_get_drvdata(dev->pdev);
+-	if (!dev->mipi) {
+-		err = -EPROBE_DEFER;
+-		goto put;
++	if (mipi_provider.np == args.np) {
++		/*
++		 * The pad calibration registers belong to another block
++		 * (the CSI block on Tegra20/30), so the provider's
++		 * operations drive calibration and @mipi stays NULL.
++		 */
++		dev->ops = mipi_provider.ops;
++	} else {
++		dev->mipi = platform_get_drvdata(dev->pdev);
++		if (!dev->mipi) {
++			err = -EPROBE_DEFER;
++			goto put;
++		}
+ 	}
+ 
+ 	of_node_put(args.np);
+@@ -259,10 +272,49 @@ void tegra_mipi_free(struct tegra_mipi_device *device)
+ }
+ EXPORT_SYMBOL(tegra_mipi_free);
+ 
++static void tegra_mipi_remove_provider(void *data)
++{
++	mipi_provider.np = NULL;
++	mipi_provider.ops = NULL;
++}
++
++/**
++ * devm_tegra_mipi_add_provider - register a MIPI pad calibration provider
++ * @device: device providing the calibration function
++ * @np: device node of the provider, referenced by nvidia,mipi-calibrate
++ * @ops: calibration operations implemented by the provider
++ *
++ * Registers @ops as the calibration implementation for pads referenced
++ * through @np.  On Tegra20/30 the provider is the CSI block; on Tegra114+
++ * the dedicated MIPI block in the host1x driver handles calibration
++ * itself and no provider is registered.  Only one provider is supported,
++ * which matches the hardware.
++ *
++ * Returns 0 on success or a negative error code on failure.
++ */
++int devm_tegra_mipi_add_provider(struct device *device, struct device_node *np,
++				 const struct tegra_mipi_ops *ops)
++{
++	if (mipi_provider.np)
++		return -EBUSY;
++
++	mipi_provider.np = np;
++	mipi_provider.ops = ops;
++
++	return devm_add_action_or_reset(device, tegra_mipi_remove_provider, NULL);
++}
++EXPORT_SYMBOL(devm_tegra_mipi_add_provider);
++
+ int tegra_mipi_enable(struct tegra_mipi_device *dev)
+ {
+ 	int err = 0;
+ 
++	if (dev->ops) {
++		if (dev->ops->enable)
++			return dev->ops->enable(dev);
++		return 0;
++	}
++
+ 	mutex_lock(&dev->mipi->lock);
+ 
+ 	if (dev->mipi->usage_count++ == 0)
+@@ -279,6 +331,12 @@ int tegra_mipi_disable(struct tegra_mipi_device *dev)
+ {
+ 	int err = 0;
+ 
++	if (dev->ops) {
++		if (dev->ops->disable)
++			return dev->ops->disable(dev);
++		return 0;
++	}
++
+ 	mutex_lock(&dev->mipi->lock);
+ 
+ 	if (--dev->mipi->usage_count == 0)
+@@ -298,6 +356,12 @@ int tegra_mipi_finish_calibration(struct tegra_mipi_device *device)
+ 	u32 value;
+ 	int err;
+ 
++	if (device->ops) {
++		if (device->ops->finish_calibration)
++			return device->ops->finish_calibration(device);
++		return 0;
++	}
++
+ 	err = readl_relaxed_poll_timeout(status_reg, value,
+ 					 !(value & MIPI_CAL_STATUS_ACTIVE) &&
+ 					 (value & MIPI_CAL_STATUS_DONE), 50,
+@@ -316,6 +380,12 @@ int tegra_mipi_start_calibration(struct tegra_mipi_device *device)
+ 	u32 value;
+ 	int err;
+ 
++	if (device->ops) {
++		if (device->ops->start_calibration)
++			return device->ops->start_calibration(device);
++		return 0;
++	}
++
+ 	err = clk_enable(device->mipi->clk);
+ 	if (err < 0)
+ 		return err;
+diff --git a/drivers/gpu/host1x/mipi.c b/drivers/gpu/host1x/mipi.c
+index fea9f491d..77bf0a4ae 100644
+--- a/drivers/gpu/host1x/mipi.c
++++ b/drivers/gpu/host1x/mipi.c
+@@ -27,6 +27,7 @@
+ #include <linux/of_platform.h>
+ #include <linux/platform_device.h>
+ #include <linux/slab.h>
++#include <linux/tegra-mipi-cal.h>
+ 
+ #include "dev.h"
+ 
+@@ -126,12 +127,15 @@ struct tegra_mipi {
+ 	unsigned long usage_count;
+ };
+ 
+-struct tegra_mipi_device {
+-	struct platform_device *pdev;
+-	struct tegra_mipi *mipi;
+-	struct device *device;
+-	unsigned long pads;
+-};
++/*
++ * Only one provider is needed on the supported SoCs: either the CSI block
++ * (Tegra20/30) or the dedicated MIPI block (Tegra114+), never both for the
++ * same pad.
++ */
++static struct {
++	struct device_node *np;
++	const struct tegra_mipi_ops *ops;
++} mipi_provider;
+ 
+ static inline u32 tegra_mipi_readl(struct tegra_mipi *mipi,
+ 				   unsigned long offset)
+@@ -231,10 +235,19 @@ struct tegra_mipi_device *tegra_mipi_request(struct device *device,
+ 		goto free;
+ 	}
+ 
+-	dev->mipi = platform_get_drvdata(dev->pdev);
+-	if (!dev->mipi) {
+-		err = -EPROBE_DEFER;
+-		goto put;
++	if (mipi_provider.np == args.np) {
++		/*
++		 * The pad calibration registers belong to another block
++		 * (the CSI block on Tegra20/30), so the provider's
++		 * operations drive calibration and @mipi stays NULL.
++		 */
++		dev->ops = mipi_provider.ops;
++	} else {
++		dev->mipi = platform_get_drvdata(dev->pdev);
++		if (!dev->mipi) {
++			err = -EPROBE_DEFER;
++			goto put;
++		}
+ 	}
+ 
+ 	of_node_put(args.np);
+@@ -261,10 +274,49 @@ void tegra_mipi_free(struct tegra_mipi_device *device)
+ }
+ EXPORT_SYMBOL(tegra_mipi_free);
+ 
++static void tegra_mipi_remove_provider(void *data)
++{
++	mipi_provider.np = NULL;
++	mipi_provider.ops = NULL;
++}
++
++/**
++ * devm_tegra_mipi_add_provider - register a MIPI pad calibration provider
++ * @device: device providing the calibration function
++ * @np: device node of the provider, referenced by nvidia,mipi-calibrate
++ * @ops: calibration operations implemented by the provider
++ *
++ * Registers @ops as the calibration implementation for pads referenced
++ * through @np.  On Tegra20/30 the provider is the CSI block; on Tegra114+
++ * the dedicated MIPI block in the host1x driver handles calibration
++ * itself and no provider is registered.  Only one provider is supported,
++ * which matches the hardware.
++ *
++ * Returns 0 on success or a negative error code on failure.
++ */
++int devm_tegra_mipi_add_provider(struct device *device, struct device_node *np,
++				 const struct tegra_mipi_ops *ops)
++{
++	if (mipi_provider.np)
++		return -EBUSY;
++
++	mipi_provider.np = np;
++	mipi_provider.ops = ops;
++
++	return devm_add_action_or_reset(device, tegra_mipi_remove_provider, NULL);
++}
++EXPORT_SYMBOL(devm_tegra_mipi_add_provider);
++
+ int tegra_mipi_enable(struct tegra_mipi_device *dev)
+ {
+ 	int err = 0;
+ 
++	if (dev->ops) {
++		if (dev->ops->enable)
++			return dev->ops->enable(dev);
++		return 0;
++	}
++
+ 	mutex_lock(&dev->mipi->lock);
+ 
+ 	if (dev->mipi->usage_count++ == 0)
+@@ -281,6 +333,12 @@ int tegra_mipi_disable(struct tegra_mipi_device *dev)
+ {
+ 	int err = 0;
+ 
++	if (dev->ops) {
++		if (dev->ops->disable)
++			return dev->ops->disable(dev);
++		return 0;
++	}
++
+ 	mutex_lock(&dev->mipi->lock);
+ 
+ 	if (--dev->mipi->usage_count == 0)
+@@ -300,6 +358,12 @@ int tegra_mipi_finish_calibration(struct tegra_mipi_device *device)
+ 	u32 value;
+ 	int err;
+ 
++	if (device->ops) {
++		if (device->ops->finish_calibration)
++			return device->ops->finish_calibration(device);
++		return 0;
++	}
++
+ 	err = readl_relaxed_poll_timeout(status_reg, value,
+ 					 !(value & MIPI_CAL_STATUS_ACTIVE) &&
+ 					 (value & MIPI_CAL_STATUS_DONE), 50,
+@@ -318,6 +382,12 @@ int tegra_mipi_start_calibration(struct tegra_mipi_device *device)
+ 	u32 value;
+ 	int err;
+ 
++	if (device->ops) {
++		if (device->ops->start_calibration)
++			return device->ops->start_calibration(device);
++		return 0;
++	}
++
+ 	err = clk_enable(device->mipi->clk);
+ 	if (err < 0)
+ 		return err;
+diff --git a/drivers/media/i2c/mt9m114.c b/drivers/media/i2c/mt9m114.c
+index 16b0ace15..e395e2d14 100644
+--- a/drivers/media/i2c/mt9m114.c
++++ b/drivers/media/i2c/mt9m114.c
+@@ -368,6 +368,10 @@
+  * Data Structures
+  */
+ 
++struct mt9m114_model_info {
++	bool state_standby_polling;
++};
++
+ enum mt9m114_format_flag {
+ 	MT9M114_FMT_FLAG_PARALLEL = BIT(0),
+ 	MT9M114_FMT_FLAG_CSI2 = BIT(1),
+@@ -417,6 +421,8 @@ struct mt9m114 {
+ 
+ 		struct v4l2_ctrl *tpg[4];
+ 	} ifp;
++
++	const struct mt9m114_model_info *info;
+ };
+ 
+ /* -----------------------------------------------------------------------------
+@@ -2284,9 +2290,11 @@ static int mt9m114_power_on(struct mt9m114 *sensor)
+ 	 * reaches the standby mode (either initiated manually above in
+ 	 * parallel mode, or automatically after reset in MIPI mode).
+ 	 */
+-	ret = mt9m114_poll_state(sensor, MT9M114_SYS_STATE_STANDBY);
+-	if (ret < 0)
+-		goto error_clock;
++	if (sensor->info->state_standby_polling) {
++		ret = mt9m114_poll_state(sensor, MT9M114_SYS_STATE_STANDBY);
++		if (ret < 0)
++			goto error_clock;
++	}
+ 
+ 	return 0;
+ 
+@@ -2532,6 +2540,10 @@ static int mt9m114_probe(struct i2c_client *client)
+ 	if (ret < 0)
+ 		return ret;
+ 
++	sensor->info = device_get_match_data(dev);
++	if (!sensor->info)
++		return -ENODEV;
++
+ 	/* Acquire clocks, GPIOs and regulators. */
+ 	sensor->clk = devm_v4l2_sensor_clk_get(dev, NULL);
+ 	if (IS_ERR(sensor->clk)) {
+@@ -2646,15 +2658,24 @@ static void mt9m114_remove(struct i2c_client *client)
+ 	pm_runtime_set_suspended(dev);
+ }
+ 
++static const struct mt9m114_model_info mt9m114_models_default = {
++	.state_standby_polling = true,
++};
++
++static const struct mt9m114_model_info mt9m114_models_aptina = {
++	.state_standby_polling = false,
++};
++
+ static const struct of_device_id mt9m114_of_ids[] = {
+-	{ .compatible = "onnn,mt9m114" },
+-	{ /* sentinel */ },
++	{ .compatible = "onnn,mt9m114", .data = &mt9m114_models_default },
++	{ .compatible = "aptina,mi1040", .data = &mt9m114_models_aptina },
++	{ /* sentinel */ }
+ };
+ MODULE_DEVICE_TABLE(of, mt9m114_of_ids);
+ 
+ static const struct acpi_device_id mt9m114_acpi_ids[] = {
+-	{ "INT33F0" },
+-	{ /* sentinel */ },
++	{ "INT33F0", (kernel_ulong_t)&mt9m114_models_default },
++	{ /* sentinel */ }
+ };
+ MODULE_DEVICE_TABLE(acpi, mt9m114_acpi_ids);
+ 
+diff --git a/drivers/staging/media/tegra-video/Kconfig b/drivers/staging/media/tegra-video/Kconfig
+index c53441822..11bbf5b4e 100644
+--- a/drivers/staging/media/tegra-video/Kconfig
++++ b/drivers/staging/media/tegra-video/Kconfig
+@@ -1,7 +1,10 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ config VIDEO_TEGRA
+ 	tristate "NVIDIA Tegra VI driver"
+-	depends on TEGRA_HOST1X
++	# GRATE_HOST1X is the postmarketOS/grate fork of the mainline host1x
++	# driver.  It provides the same host1x API, so the VI driver builds
++	# against either one, but only one of the two can be enabled.
++	depends on TEGRA_HOST1X || GRATE_HOST1X
+ 	depends on VIDEO_DEV
+ 	select MEDIA_CONTROLLER
+ 	select VIDEOBUF2_DMA_CONTIG
+diff --git a/drivers/staging/media/tegra-video/Makefile b/drivers/staging/media/tegra-video/Makefile
+index 6c7552e05..96380b5db 100644
+--- a/drivers/staging/media/tegra-video/Makefile
++++ b/drivers/staging/media/tegra-video/Makefile
+@@ -6,5 +6,6 @@ tegra-video-objs := \
+ 		csi.o
+ 
+ tegra-video-$(CONFIG_ARCH_TEGRA_2x_SOC)  += tegra20.o
++tegra-video-$(CONFIG_ARCH_TEGRA_3x_SOC)  += tegra20.o
+ tegra-video-$(CONFIG_ARCH_TEGRA_210_SOC) += tegra210.o
+ obj-$(CONFIG_VIDEO_TEGRA) += tegra-video.o
+diff --git a/drivers/staging/media/tegra-video/csi.c b/drivers/staging/media/tegra-video/csi.c
+index 7842104ca..ef37a620d 100644
+--- a/drivers/staging/media/tegra-video/csi.c
++++ b/drivers/staging/media/tegra-video/csi.c
+@@ -6,7 +6,7 @@
+ #include <linux/clk.h>
+ #include <linux/clk/tegra.h>
+ #include <linux/device.h>
+-#include <linux/host1x.h>
++#include "host1x.h"
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/of_graph.h>
+@@ -26,11 +26,6 @@ host1x_client_to_csi(struct host1x_client *client)
+ 	return container_of(client, struct tegra_csi, client);
+ }
+ 
+-static inline struct tegra_csi_channel *to_csi_chan(struct v4l2_subdev *subdev)
+-{
+-	return container_of(subdev, struct tegra_csi_channel, subdev);
+-}
+-
+ /*
+  * CSI is a separate subdevice which has 6 source pads to generate
+  * test pattern. CSI subdevice pad ops are used only for TPG and
+@@ -804,6 +799,17 @@ static int tegra_csi_probe(struct platform_device *pdev)
+ 
+ 	csi->dev = &pdev->dev;
+ 	csi->ops = csi->soc->ops;
++
++	if (csi->soc->mipi_ops) {
++		ret = devm_tegra_mipi_add_provider(&pdev->dev, pdev->dev.of_node,
++						   csi->soc->mipi_ops);
++		if (ret)
++			return dev_err_probe(&pdev->dev, ret,
++					     "failed to add MIPI calibration operations\n");
++	}
++
++	mutex_init(&csi->mipi_lock);
++
+ 	platform_set_drvdata(pdev, csi);
+ 	pm_runtime_enable(&pdev->dev);
+ 
+@@ -836,6 +842,12 @@ static void tegra_csi_remove(struct platform_device *pdev)
+ }
+ 
+ static const struct of_device_id tegra_csi_of_id_table[] = {
++#if defined(CONFIG_ARCH_TEGRA_2x_SOC)
++	{ .compatible = "nvidia,tegra20-csi", .data = &tegra20_csi_soc },
++#endif
++#if defined(CONFIG_ARCH_TEGRA_3x_SOC)
++	{ .compatible = "nvidia,tegra30-csi", .data = &tegra30_csi_soc },
++#endif
+ #if defined(CONFIG_ARCH_TEGRA_210_SOC)
+ 	{ .compatible = "nvidia,tegra210-csi", .data = &tegra210_csi_soc },
+ #endif
+diff --git a/drivers/staging/media/tegra-video/csi.h b/drivers/staging/media/tegra-video/csi.h
+index 609c5952e..480d627cf 100644
+--- a/drivers/staging/media/tegra-video/csi.h
++++ b/drivers/staging/media/tegra-video/csi.h
+@@ -6,6 +6,9 @@
+ #ifndef __TEGRA_CSI_H__
+ #define __TEGRA_CSI_H__
+ 
++#include <linux/tegra-mipi-cal.h>
++#include <linux/container_of.h>
++
+ #include <media/media-entity.h>
+ #include <media/v4l2-async.h>
+ #include <media/v4l2-subdev.h>
+@@ -115,6 +118,7 @@ struct tegra_csi_ops {
+  * struct tegra_csi_soc - NVIDIA Tegra CSI SoC structure
+  *
+  * @ops: csi hardware operations
++ * @mipi_ops: MIPI calibration operations
+  * @csi_max_channels: supported max streaming channels
+  * @clk_names: csi and cil clock names
+  * @num_clks: total clocks count
+@@ -123,6 +127,7 @@ struct tegra_csi_ops {
+  */
+ struct tegra_csi_soc {
+ 	const struct tegra_csi_ops *ops;
++	const struct tegra_mipi_ops *mipi_ops;
+ 	unsigned int csi_max_channels;
+ 	const char * const *clk_names;
+ 	unsigned int num_clks;
+@@ -130,6 +135,12 @@ struct tegra_csi_soc {
+ 	unsigned int tpg_frmrate_table_size;
+ };
+ 
++#if defined(CONFIG_ARCH_TEGRA_2x_SOC)
++extern const struct tegra_csi_soc tegra20_csi_soc;
++#endif
++#if defined(CONFIG_ARCH_TEGRA_3x_SOC)
++extern const struct tegra_csi_soc tegra30_csi_soc;
++#endif
+ #if defined(CONFIG_ARCH_TEGRA_210_SOC)
+ extern const struct tegra_csi_soc tegra210_csi_soc;
+ #endif
+@@ -143,6 +154,7 @@ extern const struct tegra_csi_soc tegra210_csi_soc;
+  * @clks: clock for CSI and CIL
+  * @soc: pointer to SoC data structure
+  * @ops: csi operations
++ * @mipi_lock: for MIPI calibration operations
+  * @csi_chans: list head for CSI channels
+  */
+ struct tegra_csi {
+@@ -152,9 +164,15 @@ struct tegra_csi {
+ 	struct clk_bulk_data *clks;
+ 	const struct tegra_csi_soc *soc;
+ 	const struct tegra_csi_ops *ops;
++	struct mutex mipi_lock; /* for register access */
+ 	struct list_head csi_chans;
+ };
+ 
++static inline struct tegra_csi_channel *to_csi_chan(struct v4l2_subdev *subdev)
++{
++	return container_of(subdev, struct tegra_csi_channel, subdev);
++}
++
+ void tegra_csi_error_recover(struct v4l2_subdev *subdev);
+ void tegra_csi_calc_settle_time(struct tegra_csi_channel *csi_chan,
+ 				u8 csi_port_num,
+diff --git a/drivers/staging/media/tegra-video/host1x.h b/drivers/staging/media/tegra-video/host1x.h
+new file mode 100644
+index 000000000..53ebaec0a
+--- /dev/null
++++ b/drivers/staging/media/tegra-video/host1x.h
+@@ -0,0 +1,99 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * host1x compatibility layer for the Tegra VI/CSI driver.
++ *
++ * A grate kernel can use either the mainline host1x implementation
++ * (drivers/gpu/host1x) or the experimental fork (drivers/gpu/host1x-grate).
++ * The fork has no sync point wait/id helpers and allocates sync points from
++ * the host rather than from a client.  This header hides those differences
++ * from the tegra-video sources so they stay close to their mainline form.
++ */
++
++#ifndef __TEGRA_VIDEO_HOST1X_H
++#define __TEGRA_VIDEO_HOST1X_H
++
++#if IS_ENABLED(CONFIG_GRATE_HOST1X)
++
++#include <linux/delay.h>
++#include <linux/errno.h>
++#include <linux/host1x-grate.h>
++#include <linux/jiffies.h>
++
++/*
++ * The fork ignores this flag because sync points always come from the host
++ * pool.  Keep the mainline name for the shared tegra-video sources.
++ */
++#ifndef HOST1X_SYNCPT_CLIENT_MANAGED
++#define HOST1X_SYNCPT_CLIENT_MANAGED 1
++#endif
++
++/*
++ * In the fork a host1x_client points at the host1x bus device, whose parent
++ * is the host1x controller platform device.  The controller keeps its
++ * struct host1x in the platform device's driver data.
++ */
++static inline struct host1x *
++tegra_video_client_to_host(struct host1x_client *client)
++{
++	return dev_get_drvdata(client->host->parent);
++}
++
++static inline struct host1x_syncpt *
++tegra_video_syncpt_request(struct host1x_client *client, unsigned long flags)
++{
++	return host1x_syncpt_request(tegra_video_client_to_host(client));
++}
++
++/* The fork has no helper; the hardware ID is a plain field. */
++static inline unsigned int host1x_syncpt_id(struct host1x_syncpt *sp)
++{
++	return sp->id;
++}
++
++/*
++ * Poll for a sync point threshold.  The fork has no wait primitive, and the
++ * capture kthread only waits for short hardware events, so polling is
++ * sufficient.  The semantics match the mainline call: @timeout is in
++ * jiffies, expiry returns -ETIMEDOUT, and the last observed value is written
++ * to @value when it is not NULL.
++ *
++ * The comparison is signed so a counter wrap between @threshold and the
++ * current value is treated as "reached", exactly like mainline host1x.
++ */
++static inline int host1x_syncpt_wait(struct host1x_syncpt *sp, u32 threshold,
++				     long timeout, u32 *value)
++{
++	unsigned long deadline = jiffies + timeout;
++	u32 val;
++
++	for (;;) {
++		val = host1x_syncpt_read(sp);
++		if ((s32)(val - threshold) >= 0)
++			break;
++		if (time_after(jiffies, deadline)) {
++			if (value)
++				*value = val;
++			return -ETIMEDOUT;
++		}
++		usleep_range(50, 100);
++	}
++
++	if (value)
++		*value = val;
++
++	return 0;
++}
++
++#else /* CONFIG_GRATE_HOST1X */
++
++#include <linux/host1x.h>
++
++static inline struct host1x_syncpt *
++tegra_video_syncpt_request(struct host1x_client *client, unsigned long flags)
++{
++	return host1x_syncpt_request(client, flags);
++}
++
++#endif /* CONFIG_GRATE_HOST1X */
++
++#endif /* __TEGRA_VIDEO_HOST1X_H */
+diff --git a/drivers/staging/media/tegra-video/tegra20.c b/drivers/staging/media/tegra-video/tegra20.c
+index aa9ff7fec..e7cd6e906 100644
+--- a/drivers/staging/media/tegra-video/tegra20.c
++++ b/drivers/staging/media/tegra-video/tegra20.c
+@@ -4,6 +4,9 @@
+  *
+  * Copyright (C) 2023 SKIDATA GmbH
+  * Author: Luca Ceresoli <luca.ceresoli@bootlin.com>
++ *
++ * Copyright (c) 2025 Svyatoslav Ryhel <clamor95@gmail.com>
++ * Copyright (c) 2025 Jonas Schwöbel <jonasschwoebel@yahoo.de>
+  */
+ 
+ /*
+@@ -12,10 +15,15 @@
+  */
+ 
+ #include <linux/bitfield.h>
++#include <linux/clk.h>
++#include <linux/clk/tegra.h>
+ #include <linux/delay.h>
+-#include <linux/host1x.h>
++#include "host1x.h"
++#include <linux/iopoll.h>
+ #include <linux/kernel.h>
+ #include <linux/kthread.h>
++#include <linux/pm_runtime.h>
++#include <linux/tegra-mipi-cal.h>
+ #include <linux/v4l2-mediabus.h>
+ 
+ #include "vip.h"
+@@ -29,14 +37,26 @@
+ #define TEGRA20_MAX_WIDTH	2048U
+ #define TEGRA20_MAX_HEIGHT	2048U
+ 
++/* Tegra20/Tegra30 has 2 outputs in VI */
++enum tegra_vi_out {
++	TEGRA_VI_OUT_1 = 0,
++	TEGRA_VI_OUT_2 = 1,
++};
++
+ /* --------------------------------------------------------------------------
+  * Registers
+  */
+ 
++#define TEGRA_VI_CONT_SYNCPT_OUT(n)			(0x0060 + (n) * 4)
++#define       VI_CONT_SYNCPT_OUT_CONTINUOUS_SYNCPT	BIT(8)
++#define       VI_CONT_SYNCPT_OUT_SYNCPT_IDX_SFT	0
+ #define TEGRA_VI_CONT_SYNCPT_OUT_1			0x0060
+ #define       VI_CONT_SYNCPT_OUT_1_CONTINUOUS_SYNCPT	BIT(8)
+ #define       VI_CONT_SYNCPT_OUT_1_SYNCPT_IDX_SFT	0
+ 
++#define TEGRA_VI_CONT_SYNCPT_CSI_PP_FRAME_START(n)	(0x0070 + (n) * 8)
++#define TEGRA_VI_CONT_SYNCPT_CSI_PP_FRAME_END(n)	(0x0074 + (n) * 8)
++
+ #define TEGRA_VI_VI_INPUT_CONTROL			0x0088
+ #define       VI_INPUT_FIELD_DETECT			BIT(27)
+ #define       VI_INPUT_BT656				BIT(25)
+@@ -68,6 +88,7 @@
+ #define       VI_VI_CORE_CONTROL_OUTPUT_TO_ISP_SFT	0
+ 
+ #define TEGRA_VI_VI_FIRST_OUTPUT_CONTROL		0x0090
++#define TEGRA_VI_VI_OUTPUT_CONTROL(n)			(0x0090 + (n) * 4)
+ #define       VI_OUTPUT_FORMAT_EXT			BIT(22)
+ #define       VI_OUTPUT_V_DIRECTION			BIT(20)
+ #define       VI_OUTPUT_H_DIRECTION			BIT(19)
+@@ -81,6 +102,10 @@
+ #define       VI_OUTPUT_OUTPUT_FORMAT_SFT		0
+ #define       VI_OUTPUT_OUTPUT_FORMAT_YUV422POST	(3 << VI_OUTPUT_OUTPUT_FORMAT_SFT)
+ #define       VI_OUTPUT_OUTPUT_FORMAT_YUV420PLANAR	(6 << VI_OUTPUT_OUTPUT_FORMAT_SFT)
++/* TEGRA_VI_OUT_2 supported formats */
++#define       VI_OUTPUT_OUTPUT_FORMAT_CSI_PPA_BAYER	(7 << VI_OUTPUT_OUTPUT_FORMAT_SFT)
++#define       VI_OUTPUT_OUTPUT_FORMAT_CSI_PPB_BAYER	(8 << VI_OUTPUT_OUTPUT_FORMAT_SFT)
++#define       VI_OUTPUT_OUTPUT_FORMAT_VIP_BAYER_DIRECT	(9 << VI_OUTPUT_OUTPUT_FORMAT_SFT)
+ 
+ #define TEGRA_VI_VIP_H_ACTIVE				0x00a4
+ #define       VI_VIP_H_ACTIVE_PERIOD_SFT		16 /* active pixels/line, must be even */
+@@ -144,8 +169,106 @@
+ #define TEGRA_VI_VI_RAISE				0x01ac
+ #define       VI_VI_RAISE_ON_EDGE			BIT(0)
+ 
++#define TEGRA_VI_CSI_PP_RAISE_FRAME_START(n)		(0x01d8 + (n) * 8)
++#define TEGRA_VI_CSI_PP_RAISE_FRAME_END(n)		(0x01dc + (n) * 8)
++#define TEGRA_VI_CSI_PP_H_ACTIVE(n)			(0x01e8 + (n) * 8)
++#define TEGRA_VI_CSI_PP_V_ACTIVE(n)			(0x01ec + (n) * 8)
++
++/* Tegra20 CSI registers: Starts from 0x800, offset 0x0 */
++#define TEGRA_CSI_VI_INPUT_STREAM_CONTROL		0x0000
++#define TEGRA_CSI_HOST_INPUT_STREAM_CONTROL		0x0008
++#define TEGRA_CSI_INPUT_STREAM_CONTROL(n)		(0x0010 + (n) * 0x2c)
++#define       CSI_SKIP_PACKET_THRESHOLD(n)		(((n) & 0xff) << 16)
++#define TEGRA_CSI_PIXEL_STREAM_CONTROL0(n)		(0x0018 + (n) * 0x2c)
++#define       CSI_PP_PAD_FRAME_PAD0S			(0 << 28)
++#define       CSI_PP_PAD_FRAME_PAD1S			(1 << 28)
++#define       CSI_PP_PAD_FRAME_NOPAD			(2 << 28)
++#define       CSI_PP_HEADER_EC_ENABLE			BIT(27)
++#define       CSI_PP_PAD_SHORT_LINE_PAD0S		(0 << 24)
++#define       CSI_PP_PAD_SHORT_LINE_PAD1S		(1 << 24)
++#define       CSI_PP_PAD_SHORT_LINE_NOPAD		(2 << 24)
++#define       CSI_PP_EMBEDDED_DATA_EMBEDDED		BIT(20)
++#define       CSI_PP_OUTPUT_FORMAT_ARBITRARY		(0 << 16)
++#define       CSI_PP_OUTPUT_FORMAT_PIXEL		(1 << 16)
++#define       CSI_PP_OUTPUT_FORMAT_PIXEL_REP		(2 << 16)
++#define       CSI_PP_OUTPUT_FORMAT_STORE		(3 << 16)
++#define       CSI_PP_VIRTUAL_CHANNEL_ID(n)		(((n) - 1) << 14)
++#define       CSI_PP_DATA_TYPE(n)			((n) << 8)
++#define       CSI_PP_CRC_CHECK_ENABLE			BIT(7)
++#define       CSI_PP_WORD_COUNT_HEADER			BIT(6)
++#define       CSI_PP_DATA_IDENTIFIER_ENABLE		BIT(5)
++#define       CSI_PP_PACKET_HEADER_SENT			BIT(4)
++#define TEGRA_CSI_PIXEL_STREAM_CONTROL1(n)		(0x001c + (n) * 0x2c)
++#define TEGRA_CSI_PIXEL_STREAM_WORD_COUNT(n)		(0x0020 + (n) * 0x2c)
++#define TEGRA_CSI_PIXEL_STREAM_GAP(n)			(0x0024 + (n) * 0x2c)
++#define       CSI_PP_FRAME_MIN_GAP(n)			(((n) & 0xffff) << 16)
++#define       CSI_PP_LINE_MIN_GAP(n)			(((n) & 0xffff))
++#define TEGRA_CSI_PIXEL_STREAM_PP_COMMAND(n)		(0x0028 + (n) * 0x2c)
++#define       CSI_PP_START_MARKER_FRAME_MAX(n)		(((n) & 0xf) << 12)
++#define       CSI_PP_START_MARKER_FRAME_MIN(n)		(((n) & 0xf) << 8)
++#define       CSI_PP_VSYNC_START_MARKER			BIT(4)
++#define       CSI_PP_SINGLE_SHOT			BIT(2)
++#define       CSI_PP_NOP				0
++#define       CSI_PP_ENABLE				1
++#define       CSI_PP_DISABLE				2
++#define       CSI_PP_RESET				3
++#define TEGRA_CSI_PHY_CIL_COMMAND			0x0068
++#define       CSI_A_PHY_CIL_NOP				0x0
++#define       CSI_A_PHY_CIL_ENABLE			0x1
++#define       CSI_A_PHY_CIL_DISABLE			0x2
++#define       CSI_A_PHY_CIL_ENABLE_MASK			0x3
++#define       CSI_B_PHY_CIL_NOP				(0x0 << 16)
++#define       CSI_B_PHY_CIL_ENABLE			(0x1 << 16)
++#define       CSI_B_PHY_CIL_DISABLE			(0x2 << 16)
++#define       CSI_B_PHY_CIL_ENABLE_MASK			(0x3 << 16)
++#define TEGRA_CSI_PHY_CIL_CONTROL0(n)			(0x006c + (n) * 4)
++#define       CSI_CONTINUOUS_CLOCK_MODE_ENABLE		BIT(5)
++#define TEGRA_CSI_CSI_PIXEL_PARSER_STATUS		0x0078
++#define TEGRA_CSI_CSI_CIL_STATUS			0x007c
++#define       CSI_MIPI_AUTO_CAL_DONE			BIT(15)
++#define TEGRA_CSI_CSI_PIXEL_PARSER_INTERRUPT_MASK	0x0080
++#define TEGRA_CSI_CSI_CIL_INTERRUPT_MASK		0x0084
++#define TEGRA_CSI_CSI_READONLY_STATUS			0x0088
++#define TEGRA_CSI_ESCAPE_MODE_COMMAND			0x008c
++#define TEGRA_CSI_ESCAPE_MODE_DATA			0x0090
++#define TEGRA_CSI_CIL_PAD_CONFIG0(n)			(0x0094 + (n) * 8)
++#define TEGRA_CSI_CIL_PAD_CONFIG1(n)			(0x0098 + (n) * 8)
++#define TEGRA_CSI_CIL_PAD_CONFIG			0x00a4
++#define TEGRA_CSI_CILA_MIPI_CAL_CONFIG			0x00a8
++#define TEGRA_CSI_CILB_MIPI_CAL_CONFIG			0x00ac
++#define       CSI_CIL_MIPI_CAL_STARTCAL			BIT(31)
++#define       CSI_CIL_MIPI_CAL_OVERIDE_A		BIT(30)
++#define       CSI_CIL_MIPI_CAL_OVERIDE_B		BIT(30)
++#define       CSI_CIL_MIPI_CAL_NOISE_FLT(n)		(((n) & 0xf) << 26)
++#define       CSI_CIL_MIPI_CAL_PRESCALE(n)		(((n) & 0x3) << 24)
++#define       CSI_CIL_MIPI_CAL_SEL_A			BIT(21)
++#define       CSI_CIL_MIPI_CAL_SEL_B			BIT(21)
++#define       CSI_CIL_MIPI_CAL_HSPDOS(n)		(((n) & 0x1f) << 16)
++#define       CSI_CIL_MIPI_CAL_HSPUOS(n)		(((n) & 0x1f) << 8)
++#define       CSI_CIL_MIPI_CAL_TERMOS(n)		(((n) & 0x1f))
++#define TEGRA_CSI_CIL_MIPI_CAL_STATUS			0x00b0
++#define TEGRA_CSI_CLKEN_OVERRIDE			0x00b4
++#define TEGRA_CSI_DEBUG_CONTROL				0x00b8
++#define       CSI_DEBUG_CONTROL_DEBUG_EN_ENABLED	BIT(0)
++#define       CSI_DEBUG_CONTROL_CLR_DBG_CNT_0		BIT(4)
++#define       CSI_DEBUG_CONTROL_CLR_DBG_CNT_1		BIT(5)
++#define       CSI_DEBUG_CONTROL_CLR_DBG_CNT_2		BIT(6)
++#define       CSI_DEBUG_CONTROL_DBG_CNT_SEL(n, v)	((v) << (8 + 8 * (n)))
++#define TEGRA_CSI_DEBUG_COUNTER(n)			(0x00bc + (n) * 4)
++#define TEGRA_CSI_PIXEL_STREAM_EXPECTED_FRAME(n)	(0x00c8 + (n) * 4)
++#define       CSI_PP_EXP_FRAME_HEIGHT(n)		(((n) & 0x1fff) << 16)
++#define       CSI_PP_MAX_CLOCKS(n)			(((n) & 0xfff) << 4)
++#define       CSI_PP_LINE_TIMEOUT_ENABLE		BIT(0)
++#define TEGRA_CSI_DSI_MIPI_CAL_CONFIG			0x00d0
++#define TEGRA_CSI_MIPIBIAS_PAD_CONFIG			0x00d4
++#define       CSI_PAD_DRIV_DN_REF(n)			(((n) & 0x7) << 16)
++#define       CSI_PAD_DRIV_UP_REF(n)			(((n) & 0x7) << 8)
++#define       CSI_PAD_TERM_REF(n)			(((n) & 0x7) << 0)
++#define TEGRA_CSI_CSI_CILA_STATUS			0x00d8
++#define TEGRA_CSI_CSI_CILB_STATUS			0x00dc
++
+ /* --------------------------------------------------------------------------
+- * VI
++ * Read and Write helpers
+  */
+ 
+ static void tegra20_vi_write(struct tegra_vi_channel *chan, unsigned int addr, u32 val)
+@@ -153,6 +276,35 @@ static void tegra20_vi_write(struct tegra_vi_channel *chan, unsigned int addr, u
+ 	writel(val, chan->vi->iomem + addr);
+ }
+ 
++static int __maybe_unused tegra20_vi_read(struct tegra_vi_channel *chan, unsigned int addr)
++{
++	return readl(chan->vi->iomem + addr);
++}
++
++static void tegra20_csi_write(struct tegra_csi_channel *csi_chan, unsigned int addr, u32 val)
++{
++	writel(val, csi_chan->csi->iomem + addr);
++}
++
++static int __maybe_unused tegra20_csi_read(struct tegra_csi_channel *csi_chan, unsigned int addr)
++{
++	return readl(csi_chan->csi->iomem + addr);
++}
++
++static void tegra20_mipi_write(struct tegra_csi *csi, unsigned int addr, u32 val)
++{
++	writel(val, csi->iomem + addr);
++}
++
++static int __maybe_unused tegra20_mipi_read(struct tegra_csi *csi, unsigned int addr)
++{
++	return readl(csi->iomem + addr);
++}
++
++/* --------------------------------------------------------------------------
++ * VI
++ */
++
+ /*
+  * Get the main input format (YUV/RGB...) and the YUV variant as values to
+  * be written into registers for the current VI input mbus code.
+@@ -251,20 +403,27 @@ static int tegra20_vi_enable(struct tegra_vi *vi, bool on)
+ static int tegra20_channel_host1x_syncpt_init(struct tegra_vi_channel *chan)
+ {
+ 	struct tegra_vi *vi = chan->vi;
+-	struct host1x_syncpt *out_sp;
++	struct host1x_syncpt *out_sp, *fs_sp;
+ 
+-	out_sp = host1x_syncpt_request(&vi->client, HOST1X_SYNCPT_CLIENT_MANAGED);
++	out_sp = tegra_video_syncpt_request(&vi->client, HOST1X_SYNCPT_CLIENT_MANAGED);
+ 	if (!out_sp)
+-		return -ENOMEM;
++		return dev_err_probe(vi->dev, -EBUSY, "failed to request mw ack syncpoint\n");
+ 
+ 	chan->mw_ack_sp[0] = out_sp;
+ 
++	fs_sp = tegra_video_syncpt_request(&vi->client, HOST1X_SYNCPT_CLIENT_MANAGED);
++	if (!fs_sp)
++		return dev_err_probe(vi->dev, -EBUSY, "failed to request frame start syncpoint\n");
++
++	chan->frame_start_sp[0] = fs_sp;
++
+ 	return 0;
+ }
+ 
+ static void tegra20_channel_host1x_syncpt_free(struct tegra_vi_channel *chan)
+ {
+ 	host1x_syncpt_put(chan->mw_ack_sp[0]);
++	host1x_syncpt_put(chan->frame_start_sp[0]);
+ }
+ 
+ static void tegra20_fmt_align(struct v4l2_pix_format *pix, unsigned int bpp)
+@@ -374,41 +533,91 @@ static void tegra20_channel_vi_buffer_setup(struct tegra_vi_channel *chan,
+ }
+ 
+ static int tegra20_channel_capture_frame(struct tegra_vi_channel *chan,
+-					 struct tegra_channel_buffer *buf)
++					 struct tegra_channel_buffer *buf,
++					 struct tegra_csi_channel *csi_chan)
+ {
++	u32 val;
+ 	int err;
+ 
+-	chan->next_out_sp_idx++;
+-
+ 	tegra20_channel_vi_buffer_setup(chan, buf);
+ 
+-	tegra20_vi_write(chan, TEGRA_VI_CAMERA_CONTROL, VI_CAMERA_CONTROL_VIP_ENABLE);
++	if (csi_chan) {
++		u32 port = csi_chan->csi_port_nums[0] & 1;
++
++		tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_PP_COMMAND(port),
++				  CSI_PP_START_MARKER_FRAME_MAX(0xf) |
++				  CSI_PP_SINGLE_SHOT | CSI_PP_ENABLE);
++
++		/*
++		 * ERESTARTSYS workaround for syncpoints is used because host1x_syncpt_wait
++		 * is unconditionally interruptible. This is not an issue with single shots
++		 * or low resolution capture, but -ERESTARTSYS occurs quite often with high
++		 * resolution or high framerate captures and if not addressed here will
++		 * cause capture to fail entirely.
++		 *
++		 * TODO: once uninterruptible version of host1x_syncpt_wait is available,
++		 * host1x_syncpt_wait should be swapped and ERESTARTSYS workaround can be
++		 * removed.
++		 */
++
++		val = host1x_syncpt_read(chan->frame_start_sp[0]);
++		do {
++			err = host1x_syncpt_wait(chan->frame_start_sp[0],
++						 val + 1, TEGRA_VI_SYNCPT_WAIT_TIMEOUT, NULL);
++		} while (err == -ERESTARTSYS);
++
++		if (err) {
++			if (err != -ERESTARTSYS)
++				dev_err_ratelimited(&chan->video.dev,
++						    "frame start syncpt timeout: %d\n", err);
++
++			tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_PP_COMMAND(port),
++					  CSI_PP_START_MARKER_FRAME_MAX(0xf) | CSI_PP_RESET);
++			goto exit;
++		}
++
++		tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_PP_COMMAND(port),
++				  CSI_PP_START_MARKER_FRAME_MAX(0xf) |
++				  CSI_PP_DISABLE);
++	} else {
++		tegra20_vi_write(chan, TEGRA_VI_CAMERA_CONTROL, VI_CAMERA_CONTROL_VIP_ENABLE);
++	}
++
++	val = host1x_syncpt_read(chan->mw_ack_sp[0]);
++	do {
++		err = host1x_syncpt_wait(chan->mw_ack_sp[0], val + 1,
++					 TEGRA_VI_SYNCPT_WAIT_TIMEOUT, NULL);
++	} while (err == -ERESTARTSYS);
+ 
+-	/* Wait for syncpt counter to reach frame start event threshold */
+-	err = host1x_syncpt_wait(chan->mw_ack_sp[0], chan->next_out_sp_idx,
+-				 TEGRA_VI_SYNCPT_WAIT_TIMEOUT, NULL);
+ 	if (err) {
+-		host1x_syncpt_incr(chan->mw_ack_sp[0]);
+-		dev_err_ratelimited(&chan->video.dev, "frame start syncpt timeout: %d\n", err);
+-		release_buffer(chan, buf, VB2_BUF_STATE_ERROR);
+-		return err;
++		if (err != -ERESTARTSYS)
++			dev_err_ratelimited(&chan->video.dev, "mw ack syncpt timeout: %d\n", err);
++		goto exit;
+ 	}
+ 
+-	tegra20_vi_write(chan, TEGRA_VI_CAMERA_CONTROL,
+-			 VI_CAMERA_CONTROL_STOP_CAPTURE | VI_CAMERA_CONTROL_VIP_ENABLE);
++	if (!csi_chan)
++		tegra20_vi_write(chan, TEGRA_VI_CAMERA_CONTROL,
++				 VI_CAMERA_CONTROL_STOP_CAPTURE | VI_CAMERA_CONTROL_VIP_ENABLE);
+ 
++exit:
+ 	release_buffer(chan, buf, VB2_BUF_STATE_DONE);
+ 
+-	return 0;
++	return err;
+ }
+ 
+ static int tegra20_chan_capture_kthread_start(void *data)
+ {
+ 	struct tegra_vi_channel *chan = data;
+ 	struct tegra_channel_buffer *buf;
++	struct v4l2_subdev *csi_subdev = NULL;
++	struct tegra_csi_channel *csi_chan = NULL;
+ 	unsigned int retries = 0;
+ 	int err = 0;
+ 
++	csi_subdev = tegra_channel_get_remote_csi_subdev(chan);
++	if (csi_subdev)
++		csi_chan = to_csi_chan(csi_subdev);
++
+ 	while (1) {
+ 		/*
+ 		 * Source is not streaming if error is non-zero.
+@@ -433,7 +642,7 @@ static int tegra20_chan_capture_kthread_start(void *data)
+ 		list_del_init(&buf->queue);
+ 		spin_unlock(&chan->start_lock);
+ 
+-		err = tegra20_channel_capture_frame(chan, buf);
++		err = tegra20_channel_capture_frame(chan, buf, csi_chan);
+ 		if (!err) {
+ 			retries = 0;
+ 			continue;
+@@ -508,18 +717,28 @@ static int tegra20_vi_start_streaming(struct vb2_queue *vq, u32 count)
+ 	struct media_pipeline *pipe = &chan->video.pipe;
+ 	int err;
+ 
+-	chan->next_out_sp_idx = host1x_syncpt_read(chan->mw_ack_sp[0]);
+-
+ 	err = video_device_pipeline_start(&chan->video, pipe);
+ 	if (err)
+ 		goto error_pipeline_start;
+ 
+-	tegra20_camera_capture_setup(chan);
++	/*
++	 * Set up low pass filter.  Use 0x240 for chromaticity and 0x240
++	 * for luminance, which is the default and means not to touch
++	 * anything.
++	 */
++	tegra20_vi_write(chan, TEGRA_VI_H_LPF_CONTROL,
++			 0x0240 << VI_H_LPF_CONTROL_LUMA_SFT |
++			 0x0240 << VI_H_LPF_CONTROL_CHROMA_SFT);
++
++	/* Set up raise-on-edge, so we get an interrupt on end of frame. */
++	tegra20_vi_write(chan, TEGRA_VI_VI_RAISE, VI_VI_RAISE_ON_EDGE);
+ 
+ 	err = tegra_channel_set_stream(chan, true);
+ 	if (err)
+ 		goto error_set_stream;
+ 
++	tegra20_camera_capture_setup(chan);
++
+ 	chan->sequence = 0;
+ 
+ 	chan->kthread_start_capture = kthread_run(tegra20_chan_capture_kthread_start,
+@@ -593,6 +812,345 @@ const struct tegra_vi_soc tegra20_vi_soc = {
+ 	.has_h_v_flip = true,
+ };
+ 
++/* --------------------------------------------------------------------------
++ * MIPI Calibration
++ */
++static int tegra20_start_pad_calibration(struct tegra_mipi_device *mipi)
++{
++	struct tegra_csi *csi = platform_get_drvdata(mipi->pdev);
++	unsigned int port = mipi->pads;
++	u32 value;
++	int ret;
++
++	guard(mutex)(&csi->mipi_lock);
++
++	ret = pm_runtime_resume_and_get(csi->dev);
++	if (ret < 0) {
++		dev_err(csi->dev, "failed to get runtime PM: %d\n", ret);
++		return ret;
++	}
++
++	tegra20_mipi_write(csi, TEGRA_CSI_DSI_MIPI_CAL_CONFIG,
++			   CSI_CIL_MIPI_CAL_HSPDOS(4) |
++			   CSI_CIL_MIPI_CAL_HSPUOS(3) |
++			   CSI_CIL_MIPI_CAL_TERMOS(0));
++	tegra20_mipi_write(csi, TEGRA_CSI_MIPIBIAS_PAD_CONFIG,
++			   CSI_PAD_DRIV_DN_REF(5) |
++			   CSI_PAD_DRIV_UP_REF(7) |
++			   CSI_PAD_TERM_REF(0));
++
++	/* CSI B */
++	value = CSI_CIL_MIPI_CAL_HSPDOS(0) |
++		CSI_CIL_MIPI_CAL_HSPUOS(0) |
++		CSI_CIL_MIPI_CAL_TERMOS(4);
++
++	if (port == PORT_B)
++		value |= CSI_CIL_MIPI_CAL_SEL_B;
++
++	tegra20_mipi_write(csi, TEGRA_CSI_CILB_MIPI_CAL_CONFIG, value);
++
++	/* CSI A */
++	value = CSI_CIL_MIPI_CAL_STARTCAL |
++		CSI_CIL_MIPI_CAL_NOISE_FLT(0xa) |
++		CSI_CIL_MIPI_CAL_PRESCALE(0x2) |
++		CSI_CIL_MIPI_CAL_HSPDOS(0) |
++		CSI_CIL_MIPI_CAL_HSPUOS(0) |
++		CSI_CIL_MIPI_CAL_TERMOS(4);
++
++	if (port == PORT_A)
++		value |= CSI_CIL_MIPI_CAL_SEL_A;
++
++	tegra20_mipi_write(csi, TEGRA_CSI_CILA_MIPI_CAL_CONFIG, value);
++
++	tegra20_mipi_write(csi, TEGRA_CSI_CIL_PAD_CONFIG, 0);
++
++	return 0;
++}
++
++static int tegra20_finish_pad_calibration(struct tegra_mipi_device *mipi)
++{
++	struct tegra_csi *csi = platform_get_drvdata(mipi->pdev);
++	void __iomem *cil_status_reg = csi->iomem + TEGRA_CSI_CSI_CIL_STATUS;
++	unsigned int port = mipi->pads;
++	u32 value, pp = 0, cil = 0;
++	int ret;
++
++	/* This part is only for CSI */
++	if (port > PORT_B) {
++		pm_runtime_put(csi->dev);
++
++		return 0;
++	}
++
++	guard(mutex)(&csi->mipi_lock);
++
++	ret = readl_relaxed_poll_timeout(cil_status_reg, value,
++					 value & CSI_MIPI_AUTO_CAL_DONE, 50, 250000);
++	if (ret < 0) {
++		dev_warn(csi->dev, "MIPI calibration timeout!\n");
++		goto exit;
++	}
++
++	/* clear status */
++	tegra20_mipi_write(csi, TEGRA_CSI_CSI_CIL_STATUS, value);
++	ret = readl_relaxed_poll_timeout(cil_status_reg, value,
++					 !(value & CSI_MIPI_AUTO_CAL_DONE), 50, 250000);
++	if (ret < 0) {
++		dev_warn(csi->dev, "MIPI calibration status timeout!\n");
++		goto exit;
++	}
++
++	pp = tegra20_mipi_read(csi, TEGRA_CSI_CSI_PIXEL_PARSER_STATUS);
++	cil = tegra20_mipi_read(csi, TEGRA_CSI_CSI_CIL_STATUS);
++	if (pp | cil) {
++		dev_warn(csi->dev, "Calibration status not been cleared!\n");
++		ret = -EINVAL;
++		goto exit;
++	}
++
++exit:
++	tegra20_mipi_write(csi, TEGRA_CSI_CSI_CIL_STATUS, pp);
++
++	/* un-select to avoid interference with DSI */
++	tegra20_mipi_write(csi, TEGRA_CSI_CILB_MIPI_CAL_CONFIG,
++			   CSI_CIL_MIPI_CAL_HSPDOS(0) |
++			   CSI_CIL_MIPI_CAL_HSPUOS(0) |
++			   CSI_CIL_MIPI_CAL_TERMOS(4));
++
++	tegra20_mipi_write(csi, TEGRA_CSI_CILA_MIPI_CAL_CONFIG,
++			   CSI_CIL_MIPI_CAL_NOISE_FLT(0xa) |
++			   CSI_CIL_MIPI_CAL_PRESCALE(0x2) |
++			   CSI_CIL_MIPI_CAL_HSPDOS(0) |
++			   CSI_CIL_MIPI_CAL_HSPUOS(0) |
++			   CSI_CIL_MIPI_CAL_TERMOS(4));
++
++	pm_runtime_put(csi->dev);
++
++	return ret;
++}
++
++static const struct tegra_mipi_ops tegra20_mipi_ops = {
++	.start_calibration = tegra20_start_pad_calibration,
++	.finish_calibration = tegra20_finish_pad_calibration,
++};
++
++/* --------------------------------------------------------------------------
++ * CSI
++ */
++static void tegra20_csi_capture_clean(struct tegra_csi_channel *csi_chan)
++{
++	tegra20_csi_write(csi_chan, TEGRA_CSI_VI_INPUT_STREAM_CONTROL, 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_HOST_INPUT_STREAM_CONTROL, 0);
++
++	tegra20_csi_write(csi_chan, TEGRA_CSI_CSI_PIXEL_PARSER_STATUS, 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_CSI_CIL_STATUS, 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_CSI_PIXEL_PARSER_INTERRUPT_MASK, 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_CSI_CIL_INTERRUPT_MASK, 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_CSI_READONLY_STATUS, 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_ESCAPE_MODE_COMMAND, 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_ESCAPE_MODE_DATA, 0);
++
++	tegra20_csi_write(csi_chan, TEGRA_CSI_CIL_PAD_CONFIG, 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_CIL_MIPI_CAL_STATUS, 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_CLKEN_OVERRIDE, 0);
++
++	tegra20_csi_write(csi_chan, TEGRA_CSI_DEBUG_CONTROL,
++			  CSI_DEBUG_CONTROL_CLR_DBG_CNT_0 |
++			  CSI_DEBUG_CONTROL_CLR_DBG_CNT_1 |
++			  CSI_DEBUG_CONTROL_CLR_DBG_CNT_2);
++}
++
++static int tegra20_csi_port_start_streaming(struct tegra_csi_channel *csi_chan,
++					    u8 portno)
++{
++	struct tegra_vi_channel *vi_chan = v4l2_get_subdev_hostdata(&csi_chan->subdev);
++	int width  = vi_chan->format.width;
++	int height = vi_chan->format.height;
++	u32 data_type = vi_chan->fmtinfo->img_dt;
++	u32 word_count = (width * vi_chan->fmtinfo->bit_width) / 8;
++	enum tegra_vi_out output_channel = TEGRA_VI_OUT_1;
++
++	unsigned int main_output_format, yuv_output_format;
++	unsigned int port = portno & 1;
++	u32 value;
++
++	tegra20_vi_get_output_formats(vi_chan, &main_output_format, &yuv_output_format);
++
++	switch (data_type) {
++	case TEGRA_IMAGE_DT_RAW8:
++	case TEGRA_IMAGE_DT_RAW10:
++		output_channel = TEGRA_VI_OUT_2;
++		if (port == PORT_A)
++			main_output_format = VI_OUTPUT_OUTPUT_FORMAT_CSI_PPA_BAYER;
++		else
++			main_output_format = VI_OUTPUT_OUTPUT_FORMAT_CSI_PPB_BAYER;
++		break;
++	}
++
++	tegra20_csi_capture_clean(csi_chan);
++
++	/* CSI port cleanup */
++	tegra20_csi_write(csi_chan, TEGRA_CSI_INPUT_STREAM_CONTROL(port), 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_CONTROL0(port), 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_CONTROL1(port), 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_WORD_COUNT(port), 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_GAP(port), 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_PP_COMMAND(port), 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_EXPECTED_FRAME(port), 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PHY_CIL_CONTROL0(port), 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_CIL_PAD_CONFIG0(port), 0);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_CIL_PAD_CONFIG1(port), 0);
++
++	tegra20_vi_write(vi_chan, TEGRA_VI_VI_CORE_CONTROL, BIT(25 + port)); /* CSI_PP_YUV422 */
++
++	tegra20_vi_write(vi_chan, TEGRA_VI_H_DOWNSCALE_CONTROL, BIT(2 + port)); /* CSI_PP */
++	tegra20_vi_write(vi_chan, TEGRA_VI_V_DOWNSCALE_CONTROL, BIT(2 + port)); /* CSI_PP */
++
++	tegra20_vi_write(vi_chan, TEGRA_VI_CSI_PP_H_ACTIVE(port), width << 16);
++	tegra20_vi_write(vi_chan, TEGRA_VI_CSI_PP_V_ACTIVE(port), height << 16);
++
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_CONTROL1(port), 0x1);
++
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_WORD_COUNT(port), word_count);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_GAP(port),
++			  CSI_PP_FRAME_MIN_GAP(0x14)); /* 14 vi clks between frames */
++
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_EXPECTED_FRAME(port),
++			  CSI_PP_EXP_FRAME_HEIGHT(height) |
++			  CSI_PP_MAX_CLOCKS(0x300) | /* wait 0x300 vi clks for timeout */
++			  CSI_PP_LINE_TIMEOUT_ENABLE);
++
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_CONTROL0(port),
++			  CSI_PP_OUTPUT_FORMAT_PIXEL |
++			  CSI_PP_DATA_TYPE(data_type) |
++			  CSI_PP_CRC_CHECK_ENABLE |
++			  CSI_PP_WORD_COUNT_HEADER |
++			  CSI_PP_DATA_IDENTIFIER_ENABLE |
++			  CSI_PP_PACKET_HEADER_SENT |
++			  port);
++
++	tegra20_csi_write(csi_chan, TEGRA_CSI_INPUT_STREAM_CONTROL(port),
++			  CSI_SKIP_PACKET_THRESHOLD(0x3f) |
++			  (csi_chan->numlanes - 1));
++
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PHY_CIL_CONTROL0(port),
++			  CSI_CONTINUOUS_CLOCK_MODE_ENABLE |
++			  0x5); /* Clock settle time */
++
++	tegra20_vi_write(vi_chan, TEGRA_VI_CONT_SYNCPT_CSI_PP_FRAME_START(port),
++			 VI_CONT_SYNCPT_OUT_CONTINUOUS_SYNCPT |
++			 host1x_syncpt_id(vi_chan->frame_start_sp[0])
++			 << VI_CONT_SYNCPT_OUT_SYNCPT_IDX_SFT);
++
++	tegra20_vi_write(vi_chan, TEGRA_VI_CONT_SYNCPT_OUT(output_channel),
++			 VI_CONT_SYNCPT_OUT_CONTINUOUS_SYNCPT |
++			 host1x_syncpt_id(vi_chan->mw_ack_sp[0])
++			 << VI_CONT_SYNCPT_OUT_SYNCPT_IDX_SFT);
++
++	value = (port == PORT_A) ? CSI_A_PHY_CIL_ENABLE | CSI_B_PHY_CIL_DISABLE :
++		CSI_B_PHY_CIL_ENABLE | CSI_A_PHY_CIL_DISABLE;
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PHY_CIL_COMMAND, value);
++
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_PP_COMMAND(port),
++			  CSI_PP_START_MARKER_FRAME_MAX(0xf) |
++			  CSI_PP_DISABLE);
++
++	tegra20_vi_write(vi_chan, TEGRA_VI_VI_OUTPUT_CONTROL(output_channel),
++			 (vi_chan->vflip ? VI_OUTPUT_V_DIRECTION : 0) |
++			 (vi_chan->hflip ? VI_OUTPUT_H_DIRECTION : 0) |
++			 yuv_output_format | main_output_format);
++
++	return 0;
++};
++
++static void tegra20_csi_port_stop_streaming(struct tegra_csi_channel *csi_chan, u8 portno)
++{
++	struct tegra_csi *csi = csi_chan->csi;
++	unsigned int port = portno & 1;
++	u32 value;
++
++	value = tegra20_csi_read(csi_chan, TEGRA_CSI_CSI_PIXEL_PARSER_STATUS);
++	dev_dbg(csi->dev, "TEGRA_CSI_CSI_PIXEL_PARSER_STATUS 0x%08x\n", value);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_CSI_PIXEL_PARSER_STATUS, value);
++
++	value = tegra20_csi_read(csi_chan, TEGRA_CSI_CSI_CIL_STATUS);
++	dev_dbg(csi->dev, "TEGRA_CSI_CSI_CIL_STATUS 0x%08x\n", value);
++	tegra20_csi_write(csi_chan, TEGRA_CSI_CSI_CIL_STATUS, value);
++
++	tegra20_csi_write(csi_chan, TEGRA_CSI_PIXEL_STREAM_PP_COMMAND(port),
++			  CSI_PP_START_MARKER_FRAME_MAX(0xf) |
++			  CSI_PP_DISABLE);
++
++	if (csi_chan->numlanes == 4) {
++		tegra20_csi_write(csi_chan, TEGRA_CSI_PHY_CIL_COMMAND,
++				  CSI_A_PHY_CIL_DISABLE | CSI_B_PHY_CIL_DISABLE);
++	} else {
++		value = (port == PORT_A) ? CSI_A_PHY_CIL_DISABLE | CSI_B_PHY_CIL_NOP :
++			CSI_B_PHY_CIL_DISABLE | CSI_A_PHY_CIL_NOP;
++		tegra20_csi_write(csi_chan, TEGRA_CSI_PHY_CIL_COMMAND, value);
++	}
++}
++
++static int tegra20_csi_start_streaming(struct tegra_csi_channel *csi_chan)
++{
++	u8 *portnos = csi_chan->csi_port_nums;
++	int ret, i;
++
++	for (i = 0; i < csi_chan->numgangports; i++) {
++		ret = tegra20_csi_port_start_streaming(csi_chan, portnos[i]);
++		if (ret)
++			goto stream_start_fail;
++	}
++
++	return 0;
++
++stream_start_fail:
++	for (i = i - 1; i >= 0; i--)
++		tegra20_csi_port_stop_streaming(csi_chan, portnos[i]);
++
++	return ret;
++}
++
++static void tegra20_csi_stop_streaming(struct tegra_csi_channel *csi_chan)
++{
++	u8 *portnos = csi_chan->csi_port_nums;
++	int i;
++
++	for (i = 0; i < csi_chan->numgangports; i++)
++		tegra20_csi_port_stop_streaming(csi_chan, portnos[i]);
++}
++
++static const struct tegra_csi_ops tegra20_csi_ops = {
++	.csi_start_streaming = tegra20_csi_start_streaming,
++	.csi_stop_streaming = tegra20_csi_stop_streaming,
++};
++
++static const char * const tegra20_csi_clks[] = {
++	NULL,
++};
++
++const struct tegra_csi_soc tegra20_csi_soc = {
++	.ops = &tegra20_csi_ops,
++	.mipi_ops = &tegra20_mipi_ops,
++	.csi_max_channels = 2, /* CSI-A and CSI-B */
++	.clk_names = tegra20_csi_clks,
++	.num_clks = ARRAY_SIZE(tegra20_csi_clks),
++};
++
++static const char * const tegra30_csi_clks[] = {
++	"csi",
++	"csia-pad",
++	"csib-pad",
++};
++
++const struct tegra_csi_soc tegra30_csi_soc = {
++	.ops = &tegra20_csi_ops,
++	.mipi_ops = &tegra20_mipi_ops,
++	.csi_max_channels = 2, /* CSI-A and CSI-B */
++	.clk_names = tegra30_csi_clks,
++	.num_clks = ARRAY_SIZE(tegra30_csi_clks),
++};
++
+ /* --------------------------------------------------------------------------
+  * VIP
+  */
+@@ -608,11 +1166,18 @@ static int tegra20_vip_start_streaming(struct tegra_vip_channel *vip_chan)
+ 	struct tegra_vi_channel *vi_chan = v4l2_get_subdev_hostdata(&vip_chan->subdev);
+ 	int width  = vi_chan->format.width;
+ 	int height = vi_chan->format.height;
++	u32 data_type = vi_chan->fmtinfo->img_dt;
+ 
++	enum tegra_vi_out output_channel = (data_type == TEGRA_IMAGE_DT_RAW8 ||
++					    data_type == TEGRA_IMAGE_DT_RAW10) ?
++					    TEGRA_VI_OUT_2 : TEGRA_VI_OUT_1;
+ 	unsigned int main_input_format;
+ 	unsigned int yuv_input_format;
++	unsigned int main_output_format;
++	unsigned int yuv_output_format;
+ 
+ 	tegra20_vi_get_input_formats(vi_chan, &main_input_format, &yuv_input_format);
++	tegra20_vi_get_output_formats(vi_chan, &main_output_format, &yuv_output_format);
+ 
+ 	tegra20_vi_write(vi_chan, TEGRA_VI_VI_CORE_CONTROL, 0);
+ 
+@@ -645,6 +1210,11 @@ static int tegra20_vip_start_streaming(struct tegra_vip_channel *vip_chan)
+ 
+ 	tegra20_vi_write(vi_chan, TEGRA_VI_CAMERA_CONTROL, VI_CAMERA_CONTROL_STOP_CAPTURE);
+ 
++	tegra20_vi_write(vi_chan, TEGRA_VI_VI_OUTPUT_CONTROL(output_channel),
++			 (vi_chan->vflip ? VI_OUTPUT_V_DIRECTION : 0) |
++			 (vi_chan->hflip ? VI_OUTPUT_H_DIRECTION : 0) |
++			  yuv_output_format | main_output_format);
++
+ 	return 0;
+ }
+ 
+diff --git a/drivers/staging/media/tegra-video/vi.c b/drivers/staging/media/tegra-video/vi.c
+index 9c0b38585..d129b6040 100644
+--- a/drivers/staging/media/tegra-video/vi.c
++++ b/drivers/staging/media/tegra-video/vi.c
+@@ -6,7 +6,7 @@
+ #include <linux/bitmap.h>
+ #include <linux/clk.h>
+ #include <linux/delay.h>
+-#include <linux/host1x.h>
++#include "host1x.h"
+ #include <linux/lcm.h>
+ #include <linux/list.h>
+ #include <linux/module.h>
+@@ -1260,6 +1260,7 @@ static int tegra_vi_channels_alloc(struct tegra_vi *vi)
+ 	struct device_node *parent;
+ 	struct v4l2_fwnode_endpoint v4l2_ep = { .bus_type = 0 };
+ 	unsigned int lanes;
++	int err;
+ 	int ret = 0;
+ 
+ 	ports = of_get_child_by_name(node, "ports");
+@@ -1270,8 +1271,8 @@ static int tegra_vi_channels_alloc(struct tegra_vi *vi)
+ 		if (!of_node_name_eq(port, "port"))
+ 			continue;
+ 
+-		ret = of_property_read_u32(port, "reg", &port_num);
+-		if (ret < 0)
++		err = of_property_read_u32(port, "reg", &port_num);
++		if (err < 0)
+ 			continue;
+ 
+ 		if (port_num > vi->soc->vi_max_channels) {
+@@ -1292,10 +1293,10 @@ static int tegra_vi_channels_alloc(struct tegra_vi *vi)
+ 
+ 		ep = of_graph_get_endpoint_by_regs(parent, 0, 0);
+ 		of_node_put(parent);
+-		ret = v4l2_fwnode_endpoint_parse(of_fwnode_handle(ep),
++		err = v4l2_fwnode_endpoint_parse(of_fwnode_handle(ep),
+ 						 &v4l2_ep);
+ 		of_node_put(ep);
+-		if (ret)
++		if (err)
+ 			continue;
+ 
+ 		lanes = v4l2_ep.bus.mipi_csi2.num_data_lanes;
+@@ -1483,7 +1484,6 @@ static int tegra_vi_graph_build(struct tegra_vi_channel *chan,
+ 	struct tegra_vi *vi = chan->vi;
+ 	struct tegra_vi_graph_entity *ent;
+ 	struct fwnode_handle *ep = NULL;
+-	struct v4l2_fwnode_link link;
+ 	struct media_entity *local = entity->entity;
+ 	struct media_entity *remote;
+ 	struct media_pad *local_pad;
+@@ -1493,70 +1493,64 @@ static int tegra_vi_graph_build(struct tegra_vi_channel *chan,
+ 
+ 	dev_dbg(vi->dev, "creating links for entity %s\n", local->name);
+ 
+-	while (1) {
+-		ep = fwnode_graph_get_next_endpoint(entity->asd.match.fwnode,
+-						    ep);
+-		if (!ep)
+-			break;
++	fwnode_graph_for_each_endpoint(entity->asd.match.fwnode, ep) {
++		struct fwnode_handle *remote_parent __free(fwnode_handle) = NULL;
++		struct fwnode_handle *sink_ep __free(fwnode_handle) = NULL;
++		int src_idx, sink_idx;
+ 
+-		ret = v4l2_fwnode_parse_link(ep, &link);
+-		if (ret < 0) {
+-			dev_err(vi->dev, "failed to parse link for %pOF: %d\n",
+-				to_of_node(ep), ret);
++		src_idx = media_entity_get_fwnode_pad(local, ep,
++						      MEDIA_PAD_FL_SOURCE);
++		if (src_idx < 0) {
++			dev_dbg(vi->dev, "no source pad found for %pfw\n", ep);
+ 			continue;
+ 		}
+ 
+-		if (link.local_port >= local->num_pads) {
+-			dev_err(vi->dev, "invalid port number %u on %pOF\n",
+-				link.local_port, to_of_node(link.local_node));
+-			v4l2_fwnode_put_link(&link);
+-			ret = -EINVAL;
+-			break;
++		remote_parent = fwnode_graph_get_remote_port_parent(ep);
++		if (!remote_parent) {
++			dev_dbg(vi->dev, "no remote parent found for %pfw\n",
++				ep);
++			continue;
+ 		}
+ 
+-		local_pad = &local->pads[link.local_port];
++		local_pad = &local->pads[src_idx];
+ 		/* Remote node is vi node. So use channel video entity and pad
+ 		 * as remote/sink.
+ 		 */
+-		if (link.remote_node == of_fwnode_handle(vi->dev->of_node)) {
++		if (remote_parent == of_fwnode_handle(vi->dev->of_node)) {
+ 			remote = &chan->video.entity;
+ 			remote_pad = &chan->pad;
+ 			goto create_link;
+ 		}
+ 
+-		/*
+-		 * Skip sink ports, they will be processed from the other end
+-		 * of the link.
+-		 */
+-		if (local_pad->flags & MEDIA_PAD_FL_SINK) {
+-			dev_dbg(vi->dev, "skipping sink port %pOF:%u\n",
+-				to_of_node(link.local_node), link.local_port);
+-			v4l2_fwnode_put_link(&link);
+-			continue;
+-		}
+-
+ 		/* find the remote entity from notifier list */
+ 		ent = tegra_vi_graph_find_entity(&chan->notifier.done_list,
+-						 link.remote_node);
++						 remote_parent);
+ 		if (!ent) {
+-			dev_err(vi->dev, "no entity found for %pOF\n",
+-				to_of_node(link.remote_node));
+-			v4l2_fwnode_put_link(&link);
++			fwnode_handle_put(ep);
++			dev_err(vi->dev, "no entity found for %pfw\n",
++				remote_parent);
+ 			ret = -ENODEV;
+ 			break;
+ 		}
+ 
+ 		remote = ent->entity;
+-		if (link.remote_port >= remote->num_pads) {
+-			dev_err(vi->dev, "invalid port number %u on %pOF\n",
+-				link.remote_port,
+-				to_of_node(link.remote_node));
+-			v4l2_fwnode_put_link(&link);
+-			ret = -EINVAL;
+-			break;
++
++		sink_ep = fwnode_graph_get_remote_endpoint(ep);
++		if (!sink_ep) {
++			dev_dbg(vi->dev, "no sink ep found for %pfw\n",
++				ep);
++			continue;
++		}
++
++		sink_idx = media_entity_get_fwnode_pad(remote, sink_ep,
++						       MEDIA_PAD_FL_SINK);
++		if (sink_idx < 0) {
++			dev_dbg(vi->dev, "no sink pad found for %pfw\n",
++				sink_ep);
++			continue;
+ 		}
+ 
+-		remote_pad = &remote->pads[link.remote_port];
++		remote_pad = &remote->pads[sink_idx];
+ 
+ create_link:
+ 		dev_dbg(vi->dev, "creating %s:%u -> %s:%u link\n",
+@@ -1566,8 +1560,8 @@ static int tegra_vi_graph_build(struct tegra_vi_channel *chan,
+ 		ret = media_create_pad_link(local, local_pad->index,
+ 					    remote, remote_pad->index,
+ 					    link_flags);
+-		v4l2_fwnode_put_link(&link);
+ 		if (ret < 0) {
++			fwnode_handle_put(ep);
+ 			dev_err(vi->dev,
+ 				"failed to create %s:%u -> %s:%u link: %d\n",
+ 				local->name, local_pad->index,
+@@ -1576,7 +1570,6 @@ static int tegra_vi_graph_build(struct tegra_vi_channel *chan,
+ 		}
+ 	}
+ 
+-	fwnode_handle_put(ep);
+ 	return ret;
+ }
+ 
+@@ -1959,7 +1952,7 @@ static void tegra_vi_remove(struct platform_device *pdev)
+ }
+ 
+ static const struct of_device_id tegra_vi_of_id_table[] = {
+-#if defined(CONFIG_ARCH_TEGRA_2x_SOC)
++#if defined(CONFIG_ARCH_TEGRA_2x_SOC) || defined(CONFIG_ARCH_TEGRA_3x_SOC)
+ 	{ .compatible = "nvidia,tegra20-vi",  .data = &tegra20_vi_soc },
+ #endif
+ #if defined(CONFIG_ARCH_TEGRA_210_SOC)
+diff --git a/drivers/staging/media/tegra-video/vi.h b/drivers/staging/media/tegra-video/vi.h
+index 1e6a5caa7..026e6139c 100644
+--- a/drivers/staging/media/tegra-video/vi.h
++++ b/drivers/staging/media/tegra-video/vi.h
+@@ -6,7 +6,7 @@
+ #ifndef __TEGRA_VI_H__
+ #define __TEGRA_VI_H__
+ 
+-#include <linux/host1x.h>
++#include "host1x.h"
+ #include <linux/list.h>
+ 
+ #include <linux/mutex.h>
+@@ -127,7 +127,6 @@ struct tegra_vi {
+  *		frame through host1x syncpoint counters (On Tegra20 used for the
+  *              OUT_1 syncpt)
+  * @sp_incr_lock: protects cpu syncpoint increment.
+- * @next_out_sp_idx: next expected value for mw_ack_sp[0], i.e. OUT_1 (Tegra20)
+  *
+  * @kthread_start_capture: kthread to start capture of single frame when
+  *		vb buffer is available. This thread programs VI CSI hardware
+@@ -190,7 +189,6 @@ struct tegra_vi_channel {
+ 	struct host1x_syncpt *mw_ack_sp[GANG_PORTS_MAX];
+ 	/* protects the cpu syncpoint increment */
+ 	spinlock_t sp_incr_lock[GANG_PORTS_MAX];
+-	u32 next_out_sp_idx;
+ 
+ 	struct task_struct *kthread_start_capture;
+ 	wait_queue_head_t start_wait;
+@@ -296,7 +294,7 @@ struct tegra_video_format {
+ 	u32 fourcc;
+ };
+ 
+-#if defined(CONFIG_ARCH_TEGRA_2x_SOC)
++#if defined(CONFIG_ARCH_TEGRA_2x_SOC) || defined(CONFIG_ARCH_TEGRA_3x_SOC)
+ extern const struct tegra_vi_soc tegra20_vi_soc;
+ #endif
+ #if defined(CONFIG_ARCH_TEGRA_210_SOC)
+diff --git a/drivers/staging/media/tegra-video/video.c b/drivers/staging/media/tegra-video/video.c
+index ae1ae03fa..16546c8de 100644
+--- a/drivers/staging/media/tegra-video/video.c
++++ b/drivers/staging/media/tegra-video/video.c
+@@ -3,7 +3,7 @@
+  * Copyright (C) 2020 NVIDIA CORPORATION.  All rights reserved.
+  */
+ 
+-#include <linux/host1x.h>
++#include "host1x.h"
+ #include <linux/module.h>
+ #include <linux/platform_device.h>
+ 
+@@ -120,11 +120,31 @@ static void host1x_video_remove(struct host1x_device *dev)
+ 	v4l2_device_put(&vid->v4l2_dev);
+ }
+ 
++#if IS_ENABLED(CONFIG_GRATE_HOST1X)
++/*
++ * The grate host1x fork still uses the older int-returning remove callback
++ * while mainline host1x changed it to void.  Adapt at the boundary instead
++ * of changing the shared driver body.
++ */
++static int host1x_video_remove_compat(struct host1x_device *dev)
++{
++	host1x_video_remove(dev);
++
++	return 0;
++}
++#endif
++
+ static const struct of_device_id host1x_video_subdevs[] = {
+-#if defined(CONFIG_ARCH_TEGRA_2x_SOC)
++#if defined(CONFIG_ARCH_TEGRA_2x_SOC) || defined(CONFIG_ARCH_TEGRA_3x_SOC)
+ 	{ .compatible = "nvidia,tegra20-vip", },
+ 	{ .compatible = "nvidia,tegra20-vi", },
+ #endif
++#if defined(CONFIG_ARCH_TEGRA_2x_SOC)
++	{ .compatible = "nvidia,tegra20-csi", },
++#endif
++#if defined(CONFIG_ARCH_TEGRA_3x_SOC)
++	{ .compatible = "nvidia,tegra30-csi", },
++#endif
+ #if defined(CONFIG_ARCH_TEGRA_210_SOC)
+ 	{ .compatible = "nvidia,tegra210-csi", },
+ 	{ .compatible = "nvidia,tegra210-vi", },
+@@ -137,7 +157,11 @@ static struct host1x_driver host1x_video_driver = {
+ 		.name = "tegra-video",
+ 	},
+ 	.probe = host1x_video_probe,
++#if IS_ENABLED(CONFIG_GRATE_HOST1X)
++	.remove = host1x_video_remove_compat,
++#else
+ 	.remove = host1x_video_remove,
++#endif
+ 	.subdevs = host1x_video_subdevs,
+ };
+ 
+diff --git a/drivers/staging/media/tegra-video/video.h b/drivers/staging/media/tegra-video/video.h
+index 7275affa6..47bbc07f1 100644
+--- a/drivers/staging/media/tegra-video/video.h
++++ b/drivers/staging/media/tegra-video/video.h
+@@ -6,7 +6,7 @@
+ #ifndef __TEGRA_VIDEO_H__
+ #define __TEGRA_VIDEO_H__
+ 
+-#include <linux/host1x.h>
++#include "host1x.h"
+ 
+ #include <media/media-device.h>
+ #include <media/v4l2-device.h>
+diff --git a/drivers/staging/media/tegra-video/vip.c b/drivers/staging/media/tegra-video/vip.c
+index 80cd3b113..05a71b2b0 100644
+--- a/drivers/staging/media/tegra-video/vip.c
++++ b/drivers/staging/media/tegra-video/vip.c
+@@ -9,7 +9,7 @@
+  */
+ 
+ #include <linux/device.h>
+-#include <linux/host1x.h>
++#include "host1x.h"
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/of_graph.h>
+@@ -264,7 +264,7 @@ static void tegra_vip_remove(struct platform_device *pdev)
+ }
+ 
+ static const struct of_device_id tegra_vip_of_id_table[] = {
+-#if defined(CONFIG_ARCH_TEGRA_2x_SOC)
++#if defined(CONFIG_ARCH_TEGRA_2x_SOC) || defined(CONFIG_ARCH_TEGRA_3x_SOC)
+ 	{ .compatible = "nvidia,tegra20-vip", .data = &tegra20_vip_soc },
+ #endif
+ 	{ }
+diff --git a/drivers/staging/media/tegra-video/vip.h b/drivers/staging/media/tegra-video/vip.h
+index fdded0044..563059cbf 100644
+--- a/drivers/staging/media/tegra-video/vip.h
++++ b/drivers/staging/media/tegra-video/vip.h
+@@ -50,7 +50,7 @@ struct tegra_vip_soc {
+ 	const struct tegra_vip_ops *ops;
+ };
+ 
+-#if defined(CONFIG_ARCH_TEGRA_2x_SOC)
++#if defined(CONFIG_ARCH_TEGRA_2x_SOC) || defined(CONFIG_ARCH_TEGRA_3x_SOC)
+ extern const struct tegra_vip_soc tegra20_vip_soc;
+ #endif
+ 
+diff --git a/include/linux/tegra-mipi-cal.h b/include/linux/tegra-mipi-cal.h
+new file mode 100644
+index 000000000..c7e1d3598
+--- /dev/null
++++ b/include/linux/tegra-mipi-cal.h
+@@ -0,0 +1,64 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * MIPI pad calibration provider interface for the Tegra VI/CSI driver.
++ *
++ * The MIPI calibration registers live in different places depending on the
++ * SoC.  On Tegra20 and Tegra30 they are part of the CSI block, so the CSI
++ * driver registers itself as the calibration provider.  On Tegra114 and
++ * later a dedicated MIPI block owns them and drivers/gpu/host1x/mipi.c
++ * provides the calibration directly.
++ *
++ * This file is a backport of the provider interface from mainline Linux to
++ * the 7.0.1 grate kernel; in 7.0.1 the host1x header only exposed the
++ * dedicated-block API and had no way for CSI to provide calibration.
++ */
++
++#ifndef __TEGRA_MIPI_CAL_H_
++#define __TEGRA_MIPI_CAL_H_
++
++struct device;
++struct platform_device;
++struct tegra_mipi;
++
++/**
++ * struct tegra_mipi_device - handle for one MIPI pad calibration user
++ * @ops: calibration operations of the provider, or NULL for the
++ *       dedicated MIPI block handled by the host1x driver
++ * @pdev: platform device of the calibration provider
++ * @mipi: dedicated MIPI block state, only valid when @ops is NULL
++ * @device: device that requested the calibration handle
++ * @pads: bitmask of pads to calibrate, or port number on Tegra20/30
++ *
++ * A handle returned by tegra_mipi_request().  Either @ops (a provider
++ * registered with devm_tegra_mipi_add_provider()) or @mipi (the dedicated
++ * block) drives the calibration.
++ */
++struct tegra_mipi_device {
++	const struct tegra_mipi_ops *ops;
++	struct platform_device *pdev;
++	struct tegra_mipi *mipi;
++	struct device *device;
++	unsigned long pads;
++};
++
++/**
++ * struct tegra_mipi_ops - MIPI pad calibration operations
++ * @enable: power the MIPI pads on
++ * @disable: power the MIPI pads off
++ * @start_calibration: start calibration of the requested pads
++ * @finish_calibration: wait for calibration results to be applied
++ *
++ * Any operation may be NULL, in which case the generic wrapper returns
++ * success without doing anything.
++ */
++struct tegra_mipi_ops {
++	int (*enable)(struct tegra_mipi_device *device);
++	int (*disable)(struct tegra_mipi_device *device);
++	int (*start_calibration)(struct tegra_mipi_device *device);
++	int (*finish_calibration)(struct tegra_mipi_device *device);
++};
++
++int devm_tegra_mipi_add_provider(struct device *device, struct device_node *np,
++				 const struct tegra_mipi_ops *ops);
++
++#endif /* __TEGRA_MIPI_CAL_H_ */
