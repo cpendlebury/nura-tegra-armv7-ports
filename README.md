@@ -1,6 +1,6 @@
 # Rationale
 The Nexus 7 (grouper, 2012) is an attractive, if venerable piece of hardware. 
-Working within its hardware limitations, it is possible (with the help of [Nura](https://nura.eco/)[postmarketOS])
+Working within its hardware limitations, it is possible (with the help of [Nura](https://nura.eco/) [postmarketOS])
 to recreate a computing environment that does everything I personally need a tablet form computer to do,
 despite Android support for this hardware being a distant memory.
 
