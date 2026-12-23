@@ -12,31 +12,34 @@ Verified on 2026-12-24 on an ASUS Nexus 7 (2012) running Nura OS 26.06
 
 - `cr3` launches and renders its full Qt5 UI.
 - Opens and renders an FB2 document (title/author shown, pagination works).
+- Touchscreen drag turns pages (page view) and scrolls lines (scroll view),
+  tested with an ebook. Taps work as clicks (links, menus).
 - Peak memory: `VmHWM` 57,648 kB, RSS ~57 MB - comfortable on the 1 GB device.
 - The APK verifies with `apk verify` and extracts cleanly.
-
-Touch input behaves as synthetic mouse clicks (the Qt5 desktop UI is
-mouse-oriented); this was not deeply exercised.
 
 ## Port details
 
 | Item | Value |
 | --- | --- |
 | Upstream | `buggins/coolreader` master snapshot (`dcc2d4c88b`, 2026-07-25) |
-| Fork commit | `b89e615d845820a519ca89baeac9bb7a836bb40b` (`nura-armv7`) |
+| Fork commit | `dd660f7c4bac057cc9bb024d7b5f55699eb71de3` (`nura-armv7`) |
 | Engine version | `3.2.59-1` (`crengine/include/cr3version.h`) |
-| Package | `coolreader-3.2.59_git20261224-r0.apk` |
+| Package | `coolreader-3.2.59_git20261224-r1.apk` |
 | Frontend | Qt5 Widgets (`-DGUI=QT5`), binary `/usr/bin/cr3` |
 | Data | `/usr/share/cr3` (styles, hyphenation, textures, i18n) |
 | User data | `~/.cr3` |
 
 ### Patches
 
-One patch on the `nura-armv7` branch:
+Two patches on the `nura-armv7` branch:
 
 - `cr3qt: link libintl when available` - musl libc does not provide
   gettext, so `-lintl` must be linked explicitly. Upstream only links it
   transitively on glibc.
+- `cr3qt: support touchscreen drag for page turning and scrolling` -
+  left-button drags from a touchscreen flip pages in page view and scroll
+  lines in scroll view. Real mouse drags still select text; modifier-held
+  drags are untouched.
 
 Everything else builds unmodified against system libraries (CoolReader's
 bundled `thirdparty/` downloads are not needed).
@@ -102,7 +105,11 @@ Removal: `sudo apk del coolreader` (user data in `~/.cr3` is preserved).
   `/usr/share/cr3` are used instead.
 - The default window is not maximized; maximize it (or use the WM) for a
   full-screen reading experience.
-- Touch scrolling gestures are not supported by the Qt5 desktop UI.
+- In page view one page is turned per drag gesture; switch to scroll view
+  for continuous line scrolling.
+- When a touchscreen is present, an unmodified left-button drag scrolls
+  instead of selecting text (this also applies to a mouse plugged into the
+  tablet). Hold Shift/Ctrl to keep the selection behavior, or use edit mode.
 
 ## License
 

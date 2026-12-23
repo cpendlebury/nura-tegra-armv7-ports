@@ -11,14 +11,14 @@ This repository documents each port and hosts the signed `.apk` builds.
 | --- | --- | --- | --- | --- |
 | LocalSend (GTK) | [localsend/localsend](https://github.com/localsend/localsend) | 1.19.2 | `localsend-1.19.2-r0.apk` (~29 MB) | [release](https://github.com/cpendlebury/nura-tegra-armv7-ports/releases/tag/localsend-1.19.2-r0) |
 | Bitwarden CLI | [bitwarden/clients](https://github.com/bitwarden/clients) | 2026.11.2 | `bitwarden-cli-2026.11.2-r0.apk` (~19 MB) | [release](https://github.com/cpendlebury/nura-tegra-armv7-ports/releases/tag/bitwarden-cli-2026.11.2-r0) |
-| CoolReader (Qt5) | [buggins/coolreader](https://github.com/buggins/coolreader) | 3.2.59_git20261224 | `coolreader-3.2.59_git20261224-r0.apk` (~2.4 MB) | [release](https://github.com/cpendlebury/nura-tegra-armv7-ports/releases/tag/coolreader-3.2.59_git20261224-r0) |
+| CoolReader (Qt5) | [buggins/coolreader](https://github.com/buggins/coolreader) | 3.2.59_git20261224 | `coolreader-3.2.59_git20261224-r1.apk` (~2.4 MB) | [release](https://github.com/cpendlebury/nura-tegra-armv7-ports/releases/tag/coolreader-3.2.59_git20261224-r1) |
 
 Checksums (also in the release notes):
 
 ```
 fb5b4e508b4be93076b54198926b446cd22f62e078b5909d066e0ec99162ec75  localsend-1.19.2-r0.apk
 15acccb45fcb7f8c397e67fa26904a92f20aba7ec65ea00f1d9efe752a1ea4c5  bitwarden-cli-2026.11.2-r0.apk
-9c7f6f5aa1269968467ecb5a573861c197c1e556b114cb2baea30224bb75ec96  coolreader-3.2.59_git20261224-r0.apk
+f847b59bca8167635722f72249e78859064b0104138978ecebed7a5d295d5357  coolreader-3.2.59_git20261224-r1.apk
 ```
 
 ## Install
