@@ -1,3 +1,9 @@
+# Rationale
+The Nexus 7 (grouper, 2012) is an attractive, if venerable piece of hardware. 
+Working within its hardware limitations, it is possible (with the help of Nura[postmarketOS])
+to recreate a computing environment that does everything I personally need a tablet form computer to do,
+despite Android support for this hardware being a distant memory.
+
 # Nura OS ARMv7 ports for the Nexus 7 (2012)
 
 Native packages for the ASUS Nexus 7 (2012, `grouper`) running **Nura OS** v26.06
