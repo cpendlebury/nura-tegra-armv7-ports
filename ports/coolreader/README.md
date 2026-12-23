@@ -96,6 +96,20 @@ repository index; the signature is still verified.
 
 Removal: `sudo apk del coolreader` (user data in `~/.cr3` is preserved).
 
+## Touch controls
+
+On the touchscreen, an unmodified left-button drag is treated as a gesture:
+
+- Page view: drag up/down turns one page per gesture (80 px threshold).
+- Scroll view: drag up/down scrolls lines continuously (24 px per line).
+- A drag must exceed 20 px before it becomes a gesture, so taps still work
+  as clicks (links, menus).
+- Real mouse drags keep selecting text. When a touchscreen is present, hold
+  Shift/Ctrl to force selection, or use edit mode.
+
+The gesture handling lives in `cr3qt/src/cr3widget.cpp` on the
+`nura-armv7` fork branch.
+
 ## Known issues
 
 - The EGL/DRI3 warning on startup is expected on the Tegra 3; rendering
