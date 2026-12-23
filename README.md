@@ -11,12 +11,14 @@ This repository documents each port and hosts the signed `.apk` builds.
 | --- | --- | --- | --- | --- |
 | LocalSend (GTK) | [localsend/localsend](https://github.com/localsend/localsend) | 1.19.2 | `localsend-1.19.2-r0.apk` (~29 MB) | [release](https://github.com/cpendlebury/nura-tegra-armv7-ports/releases/tag/localsend-1.19.2-r0) |
 | Bitwarden CLI | [bitwarden/clients](https://github.com/bitwarden/clients) | 2026.11.2 | `bitwarden-cli-2026.11.2-r0.apk` (~19 MB) | [release](https://github.com/cpendlebury/nura-tegra-armv7-ports/releases/tag/bitwarden-cli-2026.11.2-r0) |
+| CoolReader (Qt5) | [buggins/coolreader](https://github.com/buggins/coolreader) | 3.2.59_git20261224 | `coolreader-3.2.59_git20261224-r0.apk` (~2.4 MB) | [release](https://github.com/cpendlebury/nura-tegra-armv7-ports/releases/tag/coolreader-3.2.59_git20261224-r0) |
 
 Checksums (also in the release notes):
 
 ```
 fb5b4e508b4be93076b54198926b446cd22f62e078b5909d066e0ec99162ec75  localsend-1.19.2-r0.apk
 15acccb45fcb7f8c397e67fa26904a92f20aba7ec65ea00f1d9efe752a1ea4c5  bitwarden-cli-2026.11.2-r0.apk
+9c7f6f5aa1269968467ecb5a573861c197c1e556b114cb2baea30224bb75ec96  coolreader-3.2.59_git20261224-r0.apk
 ```
 
 ## Install
@@ -54,6 +56,7 @@ armv7. Details in [docs/device.md](docs/device.md).
 | `scripts/` | Device helper scripts for the tablet |
 | `ports/localsend/` | LocalSend build/packaging scripts, engine patch, notes |
 | `ports/bitwarden-cli/` | Bitwarden CLI APKBUILD, npm wrapper and notes |
+| `ports/coolreader/` | CoolReader Qt5 APKBUILD and notes |
 | `keys/` | Public apk signing keys |
 | Releases | Signed `.apk` builds |
 
@@ -61,4 +64,4 @@ armv7. Details in [docs/device.md](docs/device.md).
 
 MIT for this repository's documentation and scripts. Each port keeps its
 upstream license (LocalSend: Apache-2.0; Bitwarden CLI: GPL-3.0-only as
-declared in its APKBUILD).
+declared in its APKBUILD; CoolReader: GPL-2.0-or-later).

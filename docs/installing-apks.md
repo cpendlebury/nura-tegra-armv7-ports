@@ -7,6 +7,7 @@ the maintainer; the matching public keys are in [`../keys/`](../keys/).
 | --- | --- |
 | `localsend.rsa.pub` | `localsend` |
 | `chris-6b269424.rsa.pub` | `bitwarden-cli` |
+| `pmos@local-6b2bde57.rsa.pub` | `coolreader` |
 
 The key file name must match the name embedded in the package signature
 (`.SIGN.RSA.<key name>`), so do not rename the keys.
@@ -24,7 +25,7 @@ sudo cp /tmp/*.rsa.pub /etc/apk/keys/
 sudo apk add --force-non-repository /tmp/<pkg>.apk
 ```
 
-Copying every key from `keys/` covers both packages; if you copy only one,
+Copying every key from `keys/` covers all packages; if you copy only one,
 it must be the key that signed that package (see the table above).
 
 `--force-non-repository` avoids the "package is not from a trusted
