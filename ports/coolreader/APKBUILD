@@ -1,0 +1,26 @@
+# Maintainer: Christopher Pendlebury <chris@christopherpendlebury.com>
+pkgname=coolreader
+pkgver=3.2.59_git20260725
+pkgrel=0
+pkgdesc="E-book reader for FB2, EPUB, TXT, PDF and other formats (Qt5 GUI)"
+url="https://github.com/cpendlebury/coolreader"
+arch="armv7"
+license="GPL-2.0-or-later"
+makedepends="cmake qt5-qtbase-dev qt5-qttools-dev freetype-dev harfbuzz-dev
+	fribidi-dev libunibreak-dev fontconfig-dev libjpeg-turbo-dev libpng-dev
+	zlib-dev zstd-dev utf8proc-dev pkgconf"
+_commit=dcc2d4c88b7ee66b8ee1223833c1a72cad3cdbc5
+source="$pkgname-$pkgver.tar.gz::https://github.com/cpendlebury/coolreader/archive/$_commit.tar.gz"
+builddir="$srcdir/coolreader-$_commit"
+
+build() {
+	cmake -B build -S . \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DGUI=QT5
+	make -C build -j"$(nproc)"
+}
+
+package() {
+	make -C build DESTDIR="$pkgdir" install
+}
