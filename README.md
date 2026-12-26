@@ -54,6 +54,10 @@ upgrades, removal and the LocalSend firewall rule.
 Nexus 7 (2012), NVIDIA Tegra 3, 1 GB RAM, Nura OS 26.06 on Alpine 3.24/musl
 armv7. Details in [docs/device.md](docs/device.md).
 
++-+
+
+CoolReader3 confirmed working on Samsung Galaxy SII running Nura 26.12.
+
 ## Repository layout
 
 | Path | Contents |
