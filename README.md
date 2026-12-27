@@ -56,7 +56,7 @@ armv7. Details in [docs/device.md](docs/device.md).
 
 +-+
 
-CoolReader3 confirmed working on Samsung Galaxy SII running Nura 26.12.
+CoolReader3 and LocalSend confirmed working on Samsung Galaxy SII running Nura 26.12.
 
 ## Repository layout
 
